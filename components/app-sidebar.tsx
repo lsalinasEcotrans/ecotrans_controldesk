@@ -8,7 +8,6 @@ import { useUser } from "@/components/user-provider"
 import { appMenu, filtrarMenu, type AppMenuItem } from "@/config/app-menu"
 
 import { NavMain } from "@/components/nav-main"
-import { NavProjects } from "@/components/nav-projects"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
 
@@ -34,12 +33,13 @@ import {
   WrenchIcon,
   GearIcon,
   FlaskIcon,
+  FilesIcon,
+  CpuIcon,
+  MonitorIcon,
 
   // ─── Íconos estáticos que ya tenías ──────────────
   LifebuoyIcon,
-  PaperPlaneTiltIcon,
-  CropIcon,
-  MapTrifoldIcon,
+  AddressBookIcon,
 } from "@phosphor-icons/react"
 
 // ============================================================
@@ -58,6 +58,9 @@ const ICONS: Record<string, React.ReactNode> = {
   Wrench: <WrenchIcon />,
   MonitorCog: <GearIcon />,
   FlaskConical: <FlaskIcon />,
+  Files: <FilesIcon />,
+  CPU: <CpuIcon />,
+  Monitor: <MonitorIcon />,
 }
 
 // ============================================================
@@ -71,10 +74,12 @@ function toNavItems(
     title: item.title,
     url: item.url,
     icon: item.icon ? ICONS[item.icon] : undefined,
+    external: item.external, // ← nuevo (para items hoja)
     items: item.items
       ? item.items.map((sub) => ({
           title: sub.title,
           url: sub.url,
+          external: sub.external, // ← nuevo (para sub-items)
         }))
       : undefined,
   }))
@@ -86,14 +91,16 @@ function toNavItems(
 
 const staticData = {
   navSecondary: [
-    { title: "Support", url: "#", icon: <LifebuoyIcon /> },
-    { title: "Feedback", url: "#", icon: <PaperPlaneTiltIcon /> },
-  ],
-
-  projects: [
-    { name: "Design Engineering", url: "#", icon: <CropIcon /> },
-    { name: "Sales & Marketing", url: "#", icon: <ChartPieIcon /> },
-    { name: "Travel", url: "#", icon: <MapTrifoldIcon /> },
+    {
+      title: "Directorio",
+      url: "/dashboard/herramientas/directorio",
+      icon: <AddressBookIcon />,
+    },
+    {
+      title: "Soporte",
+      url: "/dashboard/herramientas/soporte",
+      icon: <LifebuoyIcon />,
+    },
   ],
 }
 

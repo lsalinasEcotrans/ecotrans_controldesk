@@ -109,7 +109,7 @@ export function LoginForm({
 
           <FieldDescription className="text-center">
             <a
-              href="#"
+              href="/change"
               className="underline-offset-4 hover:text-foreground hover:underline"
             >
               ¿Olvidaste tu contraseña?

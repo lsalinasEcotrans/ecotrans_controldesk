@@ -46,7 +46,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-linear-to-t from-sidebar via-sidebar/70 to-sidebar/20" />
 
         <BrandLogo
-          className="relative z-10 flex items-center gap-2.5"
+          className="relative z-10 flex items-center"
           textClassName="text-sidebar-foreground"
         />
 

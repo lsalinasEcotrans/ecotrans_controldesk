@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { notify } from "@/lib/toast"
 import { usuariosApi } from "../services/usuarios-api"
 import type { Usuario, UsuarioUpdateForm } from "../types"
 
@@ -53,10 +54,16 @@ export function UsuarioEditarDialog({ usuario, onClose, onSaved }: Props) {
     setError(null)
     try {
       await usuariosApi.actualizar(usuario.id, form)
+      notify.success(
+        "Usuario actualizado",
+        `Los datos de ${form.full_name || usuario.full_name} se guardaron correctamente`
+      )
       onClose()
       onSaved(usuario.id)
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error("No se pudo actualizar el usuario", msg)
     } finally {
       setSaving(false)
     }

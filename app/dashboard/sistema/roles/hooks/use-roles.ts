@@ -1,40 +1,25 @@
 // app/dashboard/sistema/roles/hooks/use-roles.ts
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import useSWR from "swr"
 import { rolesApi } from "../services/roles-api"
-import type { Rol } from "../types"
 
 export function useRoles(enabled: boolean) {
-  const [roles, setRoles] = useState<Rol[]>([])
-  const [recursosDisponibles, setRecursosDisponibles] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const cargar = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const data = await rolesApi.listar()
-      setRoles(data.roles || [])
-      setRecursosDisponibles(data.recursos_disponibles || [])
-    } catch (e: any) {
-      setError(e.message || "Error inesperado")
-    } finally {
-      setLoading(false)
+  const { data, error, isLoading, mutate } = useSWR(
+    enabled ? "roles" : null,
+    () => rolesApi.listar(),
+    {
+      revalidateOnMount: true,
+      keepPreviousData: true,
     }
-  }, [])
-
-  useEffect(() => {
-    if (enabled) cargar()
-  }, [enabled, cargar])
+  )
 
   return {
-    roles,
-    recursosDisponibles,
-    loading,
-    error,
-    setError,
-    recargar: cargar,
+    roles: data?.roles ?? [],
+    recursosDisponibles: data?.recursos_disponibles ?? [],
+    loading: isLoading,
+    error: (error as Error | undefined)?.message ?? null,
+    setError: (_value: string | null) => {},
+    recargar: mutate,
   }
 }

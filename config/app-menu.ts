@@ -22,13 +22,8 @@ export const appMenu: AppMenuItem[] = [
     enabled: false,
     items: [
       {
-        key: "operaciones.plantillas",
-        title: "Plantillas",
-        url: "/dashboard/operaciones/plantillas",
-      },
-      {
         key: "operaciones.ingresos",
-        title: "Ingresos",
+        title: "Ingreso de flota",
         url: "/dashboard/operaciones/ingresos",
       },
       {
@@ -43,7 +38,7 @@ export const appMenu: AppMenuItem[] = [
       },
       {
         key: "operaciones.calendario",
-        title: "Calendario Inspecciones",
+        title: "Próximas revisiones",
         url: "/dashboard/operaciones/calendario",
       },
     ],
@@ -90,20 +85,20 @@ export const appMenu: AppMenuItem[] = [
   // ─────────────────────────────────────────────
   {
     key: "cargas",
-    title: "Sistema de Cargas",
+    title: "Cargas Masivas",
     url: "#",
     icon: "Database",
-    enabled: false,
+    enabled: true,
     items: [
       {
         key: "cargas.banco-chile",
         title: "Banco de Chile",
-        url: "#",
+        url: "/dashboard/cargas-masivas/bancochile",
       },
       {
-        key: "cargas.servicios",
-        title: "Carga Servicios",
-        url: "/dashboard/cargas-masivas",
+        key: "cargas.hualpen",
+        title: "Cargas Hualpén",
+        url: "/dashboard/cargas-masivas/hualpen",
       },
     ],
   },
@@ -163,7 +158,7 @@ export const appMenu: AppMenuItem[] = [
     title: "Reportes",
     url: "#",
     icon: "FileChartPie",
-    enabled: false,
+    enabled: true,
     items: [
       {
         key: "reportes.cuadro-pcm",
@@ -174,6 +169,11 @@ export const appMenu: AppMenuItem[] = [
         key: "reportes.indicadores",
         title: "Indicadores Desempeño",
         url: "/dashboard/reportes/indicadores",
+      },
+      {
+        key: "reportes.correos",
+        title: "Reporte Correos",
+        url: "/dashboard/reportes/correos",
       },
     ],
   },
@@ -202,13 +202,74 @@ export const appMenu: AppMenuItem[] = [
   },
 
   // ─────────────────────────────────────────────
+  // Documentos
+  // ─────────────────────────────────────────────
+  {
+    key: "documentos",
+    title: "Documentos",
+    url: "#",
+    icon: "Files",
+    enabled: false,
+    items: [
+      {
+        key: "documentos.plantillas",
+        title: "Plantillas",
+        url: "/dashboard/documentos/plantillas",
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────
+  // MONITORES
+  // ─────────────────────────────────────────────
+  {
+    key: "monitores",
+    title: "Monitores",
+    url: "#",
+    icon: "Monitor",
+    enabled: true,
+    items: [
+      {
+        key: "monitores.servicios-pendientes",
+        title: "Serv. Pendientes",
+        url: "/monitores/servicios-pendientes",
+        external: true,
+      },
+      {
+        key: "monitores.servicios-atrasados",
+        title: "Serv. Atrasados",
+        url: "/monitores/servicios-atrasados",
+        external: true,
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────
+  // CONFIGURACIONES
+  // ─────────────────────────────────────────────
+  {
+    key: "configuracion",
+    title: "Configuración",
+    url: "#",
+    icon: "MonitorCog",
+    enabled: true,
+    items: [
+      {
+        key: "configuracion.pax-importantes",
+        title: "PAX Importantes",
+        url: "/dashboard/configuracion/pax-importantes",
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────
   // SISTEMA
   // ─────────────────────────────────────────────
   {
     key: "sistema",
     title: "Sistema",
     url: "#",
-    icon: "MonitorCog",
+    icon: "CPU",
     enabled: true,
     items: [
       {
@@ -220,6 +281,11 @@ export const appMenu: AppMenuItem[] = [
         key: "sistema.roles",
         title: "Roles",
         url: "/dashboard/sistema/roles",
+      },
+      {
+        key: "sistema.modelos-carga",
+        title: "Modelos de carga",
+        url: "/dashboard/sistema/modelos-carga",
       },
     ],
   },

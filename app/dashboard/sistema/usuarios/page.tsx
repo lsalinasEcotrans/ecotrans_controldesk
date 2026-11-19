@@ -15,6 +15,8 @@ import { UsuarioToggleDialog } from "./components/usuario-toggle-dialog"
 import { UsuarioPermisosExtraDialog } from "./components/usuario-permisos-extra-dialog"
 import type { RolResumen, Usuario } from "./types"
 
+import { ChildrenLoader } from "@/components/children-loader"
+
 export default function UsuariosPage() {
   const { user, hasPermiso, refreshUser } = useUser()
   const puedeVer = hasPermiso("sistema.usuarios", "VER")
@@ -110,9 +112,7 @@ export default function UsuariosPage() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-muted-foreground">
-          Cargando...
-        </div>
+        <ChildrenLoader />
       ) : usuarios.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">
           No hay usuarios registrados

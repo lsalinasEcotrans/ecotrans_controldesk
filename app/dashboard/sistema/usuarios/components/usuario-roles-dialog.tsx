@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
+import { notify } from "@/lib/toast"
 import { usuariosApi } from "../services/usuarios-api"
 import type { RolResumen, Usuario } from "../types"
 
@@ -55,10 +56,19 @@ export function UsuarioRolesDialog({
     setError(null)
     try {
       await usuariosApi.asignarRoles(usuario.id, Array.from(seleccionados))
+      const total = seleccionados.size
+      notify.success(
+        "Roles actualizados",
+        total === 0
+          ? `${usuario.full_name} ya no tiene roles asignados`
+          : `${total} rol(es) asignado(s) a ${usuario.full_name}`
+      )
       onClose()
       onSaved(usuario.id)
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error("No se pudieron actualizar los roles", msg)
     } finally {
       setSaving(false)
     }

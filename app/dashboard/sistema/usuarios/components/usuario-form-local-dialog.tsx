@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { notify } from "@/lib/toast"
 import { usuariosApi } from "../services/usuarios-api"
 import type { UsuarioLocalForm } from "../types"
 
@@ -50,10 +51,16 @@ export function UsuarioFormLocalDialog({ open, onOpenChange, onSaved }: Props) {
     setError(null)
     try {
       await usuariosApi.crearLocal(form)
+      notify.success(
+        "Usuario creado",
+        `${form.full_name || form.usuario} se creó correctamente`
+      )
       onOpenChange(false)
       onSaved()
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error("No se pudo crear el usuario", msg)
     } finally {
       setSaving(false)
     }

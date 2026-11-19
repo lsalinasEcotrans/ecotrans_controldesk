@@ -1,3 +1,4 @@
+// components/nav-main.tsx
 "use client"
 
 import Link from "next/link"
@@ -31,9 +32,11 @@ export function NavMain({
     url: string
     icon: React.ReactNode
     isActive?: boolean
+    external?: boolean
     items?: {
       title: string
       url: string
+      external?: boolean
     }[]
   }[]
 }) {
@@ -72,7 +75,7 @@ export function NavMain({
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>Accesos Intranet</SidebarGroupLabel>
 
       <SidebarMenu>
         {items.map((item) => {
@@ -116,7 +119,17 @@ export function NavMain({
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton
                             isActive={isActive(subItem.url)}
-                            render={<Link href={subItem.url} />}
+                            render={
+                              subItem.external ? (
+                                <a
+                                  href={subItem.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                />
+                              ) : (
+                                <Link href={subItem.url} />
+                              )
+                            }
                           >
                             <span>{subItem.title}</span>
                           </SidebarMenuSubButton>
@@ -129,7 +142,17 @@ export function NavMain({
                 <SidebarMenuButton
                   tooltip={item.title}
                   isActive={isActive(item.url)}
-                  render={<Link href={item.url} />}
+                  render={
+                    item.external ? (
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                    ) : (
+                      <Link href={item.url} />
+                    )
+                  }
                 >
                   {item.icon}
 

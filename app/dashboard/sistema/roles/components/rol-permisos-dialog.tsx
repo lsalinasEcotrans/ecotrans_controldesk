@@ -11,21 +11,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { appMenu } from "@/config/app-menu"
+import { PermisosSelector } from "@/components/permisos-selector"
+import { notify } from "@/lib/toast"
 import { rolesApi } from "../services/roles-api"
-import type { PermisoRol, Rol } from "../types"
+import type { Rol } from "../types"
+import { CircleNotchIcon } from "@phosphor-icons/react"
 
 type Props = {
   rol: Rol | null
   onClose: () => void
-  onSaved: () => void
+  onSaved: (afectaUsuarioActual: boolean) => void
 }
 
 export function RolPermisosDialog({ rol, onClose, onSaved }: Props) {
+  const [permisos, setPermisos] = useState<Record<string, string[]>>({})
+  const [recursos, setRecursos] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [recursos, setRecursos] = useState<string[]>([])
-  const [draft, setDraft] = useState<Record<string, string[]>>({})
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -34,52 +36,38 @@ export function RolPermisosDialog({ rol, onClose, onSaved }: Props) {
     setError(null)
     rolesApi
       .obtenerPermisos(rol.id)
-      .then((data: PermisoRol) => {
-        setRecursos(data.recursos_disponibles)
-        setDraft(data.asignados || {})
+      .then((data) => {
+        setRecursos(data.recursos_disponibles || [])
+        setPermisos(data.asignados || {})
       })
       .catch((e) => setError(e.message || "Error cargando permisos"))
       .finally(() => setLoading(false))
   }, [rol])
-
-  const toggleAccion = (recurso: string, accion: string) => {
-    setDraft((prev) => {
-      const actuales = new Set(prev[recurso] || [])
-      if (actuales.has(accion)) {
-        actuales.delete(accion)
-        if (accion === "VER") actuales.delete("EJECUTAR")
-      } else {
-        actuales.add(accion)
-        if (accion === "EJECUTAR") actuales.add("VER")
-      }
-      const next = { ...prev }
-      if (actuales.size === 0) delete next[recurso]
-      else next[recurso] = Array.from(actuales)
-      return next
-    })
-  }
-
-  const toggleGrupo = (keys: string[], marcar: boolean) => {
-    setDraft((prev) => {
-      const next = { ...prev }
-      for (const k of keys) {
-        if (marcar) next[k] = ["VER"]
-        else delete next[k]
-      }
-      return next
-    })
-  }
 
   const guardar = async () => {
     if (!rol) return
     setSaving(true)
     setError(null)
     try {
-      await rolesApi.guardarPermisos(rol.id, draft)
+      const result = await rolesApi.guardarPermisos(rol.id, permisos)
+      const total = Object.keys(permisos).length
+      const mensaje = `${total} recurso(s) asignados a ${rol.nombre}`
+
+      notify.success(
+        result.afecta_usuario_actual
+          ? "Permisos actualizados (afecta tu sesión)"
+          : "Permisos actualizados",
+        result.afecta_usuario_actual
+          ? `${mensaje}. Tus permisos serán recargados.`
+          : mensaje
+      )
+
       onClose()
-      onSaved()
+      onSaved(result.afecta_usuario_actual === true)
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error("No se pudieron guardar los permisos", msg)
     } finally {
       setSaving(false)
     }
@@ -97,99 +85,46 @@ export function RolPermisosDialog({ rol, onClose, onSaved }: Props) {
         </DialogHeader>
 
         {loading ? (
-          <div className="py-10 text-center text-muted-foreground">
-            Cargando permisos...
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-62.5 flex-col items-center justify-center gap-6 rounded-lg border bg-background p-8"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <CircleNotchIcon
+                aria-hidden="true"
+                className="h-5 w-5 animate-spin text-muted-foreground"
+              />
+            </div>
+
+            <div className="space-y-2 text-center">
+              <p className="text-sm font-medium text-foreground">
+                Cargando permisos...
+              </p>
+
+              <p className="text-xs text-muted-foreground">
+                Estamos preparando la información...
+              </p>
+            </div>
           </div>
         ) : error ? (
           <div className="rounded border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         ) : (
-          <div className="max-h-[60vh] space-y-6 overflow-y-auto pr-2">
-            {appMenu.map((grupo) => {
-              const hijos = (grupo.items || []).filter((it) =>
-                recursos.includes(it.key)
-              )
-              if (hijos.length === 0) return null
-
-              const marcados = hijos.filter((it) =>
-                draft[it.key]?.includes("VER")
-              ).length
-              const todosMarcados = marcados === hijos.length
-              const algunosMarcados = marcados > 0 && !todosMarcados
-
-              return (
-                <div key={grupo.key} className="space-y-2">
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="checkbox"
-                        className="size-4 cursor-pointer"
-                        checked={todosMarcados}
-                        ref={(el) => {
-                          if (el) el.indeterminate = algunosMarcados
-                        }}
-                        onChange={(e) =>
-                          toggleGrupo(
-                            hijos.map((it) => it.key),
-                            e.target.checked
-                          )
-                        }
-                      />
-                      <h3 className="text-sm font-semibold">{grupo.title}</h3>
-                      <span className="text-xs text-muted-foreground">
-                        ({marcados}/{hijos.length})
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 pl-7">
-                    {hijos.map((item) => {
-                      const acciones = draft[item.key] || []
-                      const tieneVer = acciones.includes("VER")
-                      const tieneEjecutar = acciones.includes("EJECUTAR")
-                      return (
-                        <div
-                          key={item.key}
-                          className="flex items-center justify-between rounded px-2 py-1.5 hover:bg-muted/50"
-                        >
-                          <span className="text-sm">{item.title}</span>
-                          <div className="flex items-center gap-4 text-xs">
-                            <label className="flex cursor-pointer items-center gap-1.5">
-                              <input
-                                type="checkbox"
-                                className="size-4 cursor-pointer"
-                                checked={tieneVer}
-                                onChange={() => toggleAccion(item.key, "VER")}
-                              />
-                              <span>Ver</span>
-                            </label>
-                            <label className="flex cursor-pointer items-center gap-1.5">
-                              <input
-                                type="checkbox"
-                                className="size-4 cursor-pointer"
-                                checked={tieneEjecutar}
-                                onChange={() =>
-                                  toggleAccion(item.key, "EJECUTAR")
-                                }
-                              />
-                              <span>Ejecutar</span>
-                            </label>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <>
+            <PermisosSelector
+              recursos={recursos}
+              draft={permisos}
+              onChange={setPermisos}
+            />
+            <p className="text-xs text-muted-foreground">
+              {Object.keys(permisos).length} recurso(s) con permiso
+            </p>
+          </>
         )}
 
         <DialogFooter>
-          <div className="mr-auto text-xs text-muted-foreground">
-            {Object.keys(draft).length} recurso(s) con permiso
-          </div>
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>

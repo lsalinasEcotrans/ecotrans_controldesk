@@ -12,7 +12,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { PermisosSelector } from "@/components/permisos-selector"
+import { notify } from "@/lib/toast"
 import type { Usuario } from "../types"
+import { CircleNotchIcon } from "@phosphor-icons/react"
 
 type Props = {
   usuario: Usuario | null
@@ -66,10 +68,19 @@ export function UsuarioPermisosExtraDialog({
         const data = await res.json().catch(() => ({}))
         throw new Error(data.detail || "Error guardando permisos")
       }
+      const total = Object.keys(permisos).length
+      notify.success(
+        "Permisos actualizados",
+        total === 0
+          ? `${usuario.full_name} no tiene permisos adicionales`
+          : `${total} recurso(s) con permiso adicional para ${usuario.full_name}`
+      )
       onClose()
       onSaved(usuario.id)
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error("No se pudieron guardar los permisos", msg)
     } finally {
       setSaving(false)
     }
@@ -89,8 +100,27 @@ export function UsuarioPermisosExtraDialog({
         </DialogHeader>
 
         {loading ? (
-          <div className="py-10 text-center text-muted-foreground">
-            Cargando permisos...
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-62.5 flex-col items-center justify-center gap-6 rounded-lg border bg-background p-8"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <CircleNotchIcon
+                aria-hidden="true"
+                className="h-5 w-5 animate-spin text-muted-foreground"
+              />
+            </div>
+
+            <div className="space-y-2 text-center">
+              <p className="text-sm font-medium text-foreground">
+                Cargando permisos...
+              </p>
+
+              <p className="text-xs text-muted-foreground">
+                Estamos preparando la información...
+              </p>
+            </div>
           </div>
         ) : error ? (
           <div className="rounded border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">

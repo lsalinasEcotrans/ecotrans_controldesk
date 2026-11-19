@@ -13,15 +13,15 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { notify } from "@/lib/toast"
 import { rolesApi } from "../services/roles-api"
 import type { Rol, RolFormData } from "../types"
 
 type Props = {
   open: boolean
   editing: Rol | null
-  recursosDisponibles: string[]
   onOpenChange: (open: boolean) => void
-  onSaved: (afectaUsuarioActual: boolean) => void
+  onSaved: () => void
 }
 
 const EMPTY: RolFormData = { clave: "", nombre: "", descripcion: "" }
@@ -54,17 +54,27 @@ export function RolFormDialog({ open, editing, onOpenChange, onSaved }: Props) {
           nombre: form.nombre,
           descripcion: form.descripcion || null,
         })
+        notify.success(
+          "Rol actualizado",
+          `${form.nombre} se actualizó correctamente`
+        )
       } else {
         await rolesApi.crear({
           clave: form.clave,
           nombre: form.nombre,
           descripcion: form.descripcion || null,
         })
+        notify.success("Rol creado", `${form.nombre} se creó correctamente`)
       }
       onOpenChange(false)
-      onSaved(false)
+      onSaved()
     } catch (e: any) {
-      setError(e.message || "Error inesperado")
+      const msg = e.message || "Error inesperado"
+      setError(msg)
+      notify.error(
+        editing ? "No se pudo actualizar el rol" : "No se pudo crear el rol",
+        msg
+      )
     } finally {
       setSaving(false)
     }

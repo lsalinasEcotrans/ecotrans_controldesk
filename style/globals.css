@@ -294,3 +294,27 @@
   opacity: 1;
   transform: rotate(3deg) translate(0, -4px);
 }
+
+/* ═══════════════════════════════════════════════════
+   Datos de impresion
+   ═══════════════════════════════════════════════════ */
+
+@media print {
+  /* Contenedor de los gráficos */
+  .recharts-responsive-container {
+    width: 100% !important;
+    height: 300px !important;
+    min-height: 300px !important;
+  }
+
+  /* El SVG interno debe ocupar todo el contenedor */
+  .recharts-responsive-container .recharts-wrapper {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .recharts-responsive-container .recharts-surface {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}

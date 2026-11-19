@@ -10,7 +10,10 @@ import { RolesTable } from "./components/roles-table"
 import { RolFormDialog } from "./components/rol-form-dialog"
 import { RolDeleteDialog } from "./components/rol-delete-dialog"
 import { RolToggleDialog } from "./components/rol-toggle-dialog"
+import { RolPermisosDialog } from "./components/rol-permisos-dialog"
 import type { Rol } from "./types"
+
+import { ChildrenLoader } from "@/components/children-loader"
 
 export default function RolesPage() {
   const { hasPermiso, refreshUser } = useUser()
@@ -20,12 +23,12 @@ export default function RolesPage() {
   const { roles, recursosDisponibles, loading, error, setError, recargar } =
     useRoles(puedeVer)
 
-  // Estado de modales
   const [formOpen, setFormOpen] = useState(false)
   const [editingRol, setEditingRol] = useState<Rol | null>(null)
 
   const [deleteTarget, setDeleteTarget] = useState<Rol | null>(null)
   const [toggleTarget, setToggleTarget] = useState<Rol | null>(null)
+  const [permisosTarget, setPermisosTarget] = useState<Rol | null>(null)
 
   if (!puedeVer) {
     return (
@@ -76,9 +79,7 @@ export default function RolesPage() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-muted-foreground">
-          Cargando...
-        </div>
+        <ChildrenLoader />
       ) : roles.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">
           No hay roles registrados
@@ -88,6 +89,7 @@ export default function RolesPage() {
           roles={roles}
           puedeEjecutar={puedeEjecutar}
           onEditar={abrirEditar}
+          onPermisos={(rol) => setPermisosTarget(rol)}
           onToggle={(rol) => setToggleTarget(rol)}
           onEliminar={(rol) => setDeleteTarget(rol)}
         />
@@ -96,13 +98,9 @@ export default function RolesPage() {
       <RolFormDialog
         open={formOpen}
         editing={editingRol}
-        recursosDisponibles={recursosDisponibles}
         onOpenChange={setFormOpen}
-        onSaved={async (afectaUsuarioActual: boolean) => {
+        onSaved={async () => {
           await recargar()
-          if (afectaUsuarioActual) {
-            await refreshUser()
-          }
         }}
       />
 
@@ -118,6 +116,15 @@ export default function RolesPage() {
         onClose={() => setToggleTarget(null)}
         onDone={recargar}
         onError={setError}
+      />
+
+      <RolPermisosDialog
+        rol={permisosTarget}
+        onClose={() => setPermisosTarget(null)}
+        onSaved={async (afectaUsuarioActual: boolean) => {
+          await recargar()
+          if (afectaUsuarioActual) await refreshUser()
+        }}
       />
     </div>
   )

@@ -13,8 +13,10 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { notify } from "@/lib/toast"
 import { usuariosApi } from "../services/usuarios-api"
 import type { AutocabUsuario, UsuarioImportadoForm } from "../types"
+import { CircleNotchIcon } from "@phosphor-icons/react"
 
 type Props = {
   open: boolean
@@ -48,6 +50,7 @@ export function UsuarioImportarDialog({ open, onOpenChange, onSaved }: Props) {
       const data = await usuariosApi.listarAutocabDisponibles(bots)
       setDisponibles(data)
     } catch (e: any) {
+      // Solo inline: no spamear toasts cada vez que se abre el dialog
       setError(e.message || "Error cargando usuarios de Autocab")
     } finally {
       setLoading(false)
@@ -82,10 +85,16 @@ export function UsuarioImportarDialog({ open, onOpenChange, onSaved }: Props) {
     setError(null)
     try {
       await usuariosApi.importar(form)
+      notify.success(
+        "Usuario importado",
+        `${form.full_name || seleccionado?.username} se importó desde Autocab`
+      )
       onOpenChange(false)
       onSaved()
     } catch (e: any) {
-      setError(e.message || "Error importando")
+      const msg = e.message || "Error importando"
+      setError(msg)
+      notify.error("No se pudo importar el usuario", msg)
     } finally {
       setSaving(false)
     }
@@ -146,8 +155,27 @@ export function UsuarioImportarDialog({ open, onOpenChange, onSaved }: Props) {
 
             <div className="max-h-[50vh] overflow-y-auto rounded border">
               {loading ? (
-                <div className="py-10 text-center text-muted-foreground">
-                  Cargando desde Autocab...
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex min-h-62.5 flex-col items-center justify-center gap-6 rounded-lg border bg-background p-8"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+                    <CircleNotchIcon
+                      aria-hidden="true"
+                      className="h-5 w-5 animate-spin text-muted-foreground"
+                    />
+                  </div>
+
+                  <div className="space-y-2 text-center">
+                    <p className="text-sm font-medium text-foreground">
+                      Cargando desde Autocab...
+                    </p>
+
+                    <p className="text-xs text-muted-foreground">
+                      Estamos preparando la información...
+                    </p>
+                  </div>
                 </div>
               ) : filtrados.length === 0 ? (
                 <div className="py-10 text-center text-muted-foreground">

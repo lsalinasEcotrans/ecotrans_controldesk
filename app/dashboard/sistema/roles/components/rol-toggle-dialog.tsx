@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { notify } from "@/lib/toast"
 import { rolesApi } from "../services/roles-api"
 import type { Rol } from "../types"
 
@@ -28,13 +29,23 @@ export function RolToggleDialog({ target, onClose, onDone, onError }: Props) {
   const confirmar = async () => {
     if (!target) return
     setSaving(true)
+    const accion = target.activo ? "desactivado" : "activado"
     try {
       await rolesApi.cambiarEstado(target.id, !target.activo)
+      notify.success(
+        `Rol ${accion}`,
+        `${target.nombre} se ${accion} correctamente`
+      )
       onClose()
       onDone()
     } catch (e: any) {
+      const msg = e.message || "Error cambiando estado"
       onClose()
-      onError(e.message || "Error cambiando estado")
+      onError(msg)
+      notify.error(
+        `No se pudo ${target.activo ? "desactivar" : "activar"} el rol`,
+        msg
+      )
     } finally {
       setSaving(false)
     }

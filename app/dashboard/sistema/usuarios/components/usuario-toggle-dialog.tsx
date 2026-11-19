@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { notify } from "@/lib/toast"
 import { usuariosApi } from "../services/usuarios-api"
 import type { Usuario } from "../types"
 
@@ -34,13 +35,23 @@ export function UsuarioToggleDialog({
     if (!target) return
     setSaving(true)
     const nuevoEstado = target.estado === "ACTIVO" ? "INACTIVO" : "ACTIVO"
+    const accion = nuevoEstado === "ACTIVO" ? "activado" : "desactivado"
     try {
       await usuariosApi.cambiarEstado(target.id, nuevoEstado)
+      notify.success(
+        `Usuario ${accion}`,
+        `${target.full_name} se ${accion} correctamente`
+      )
       onClose()
       onDone(target.id)
     } catch (e: any) {
+      const msg = e.message || "Error cambiando estado"
       onClose()
-      onError(e.message || "Error cambiando estado")
+      onError(msg)
+      notify.error(
+        `No se pudo ${nuevoEstado === "ACTIVO" ? "activar" : "desactivar"} el usuario`,
+        msg
+      )
     } finally {
       setSaving(false)
     }

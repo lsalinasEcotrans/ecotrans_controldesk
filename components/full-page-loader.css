@@ -1,0 +1,199 @@
+/* Variables para alturas dinámicas y responsivas */
+:root {
+  --word-height: 28px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --word-height: 36px;
+  }
+}
+
+/* --- Ventana de Texto Dinámico --- */
+.word-window {
+  height: var(--word-height);
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+  /* Máscara para suavizar la entrada/salida superior e inferior del texto */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 15%,
+    black 85%,
+    transparent 100%
+  );
+}
+
+.word-list {
+  display: flex;
+  flex-direction: column;
+  animation: cycle-words 8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.word-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: var(--word-height);
+  line-height: var(--word-height);
+  font-size: 1rem;
+}
+
+@media (min-width: 640px) {
+  .word-item {
+    font-size: 2rem;
+  }
+}
+
+/* Keyframes optimizados usando calc() y variables */
+@keyframes cycle-words {
+  0%, 16% {
+    transform: translateY(0);
+  }
+  20%, 36% {
+    transform: translateY(calc(-1 * var(--word-height)));
+  }
+  40%, 56% {
+    transform: translateY(calc(-2 * var(--word-height)));
+  }
+  60%, 76% {
+    transform: translateY(calc(-3 * var(--word-height)));
+  }
+  80%, 96% {
+    transform: translateY(calc(-4 * var(--word-height)));
+  }
+  100% {
+    transform: translateY(calc(-5 * var(--word-height)));
+  }
+}
+
+/* --- Tri-Spinner --- */
+.tri-spinner {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(circle, #6c9e3c 0 3px, transparent 4px);
+}
+
+.tri-spinner::before,
+.tri-spinner::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid transparent;
+}
+
+/* Anillo exterior */
+.tri-spinner::before {
+  inset: 0;
+  border-width: 3px;
+  border-top-color: #6c9e3c;
+  border-right-color: #6c9e3c;
+  animation: ecotrans-spin 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+/* Anillo interior */
+.tri-spinner::after {
+  inset: 10px;
+  border-width: 3px;
+  border-bottom-color: #6c9e3c;
+  border-left-color: #6c9e3c;
+  opacity: 0.8;
+  animation: ecotrans-spin-reverse 0.9s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+@keyframes ecotrans-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ecotrans-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* Accesibilidad: Respeto por movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .word-list,
+  .tri-spinner::before,
+  .tri-spinner::after {
+    animation: none;
+  }
+}
+
+
+
+
+
+.loader {
+  width: 100px;
+  height: 100px;
+  position: relative;
+}
+
+.loader:before {
+  content: "";
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 6px solid #6C9E3C;
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.loader:after {
+  content: "";
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 6px solid transparent;
+  border-top-color: #6C9E3C;
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: spin 2s linear infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.content {
+  display: none;
+}
+
+.loaded .loader-container {
+  display: none;
+}
+
+.loaded .content {
+  display: block;
+}
