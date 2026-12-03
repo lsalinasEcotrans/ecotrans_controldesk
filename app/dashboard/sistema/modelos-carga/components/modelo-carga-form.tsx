@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { useSWRConfig } from "swr"
 import {
   FloppyDisk,
   CheckCircle,
@@ -289,6 +290,7 @@ type Props = {
 
 export default function ModeloCargaForm({ modelo, onSaved }: Props) {
   const router = useRouter()
+  const { mutate } = useSWRConfig()
   const esEdicion = !!modelo?.id
 
   // Bloque A
@@ -446,7 +448,7 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
         activo: activar,
         campos: construirCampos(),
       }
-
+      console.log("PAYLOAD A ENVIAR:", JSON.stringify(payload, null, 2))
       const url = esEdicion
         ? `/api/sistema/modelos-carga/${modelo!.id}`
         : `/api/sistema/modelos-carga`
@@ -462,6 +464,26 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
         const err = await res.json().catch(() => ({}))
         throw new Error(err.detail || "Error al guardar")
       }
+
+      if (esEdicion) {
+        await mutate(
+          url,
+          (actual: ModeloCargaFormValue | undefined) => ({
+            ...actual,
+            ...payload,
+            id: modelo?.id,
+          }),
+          { revalidate: false }
+        )
+      }
+
+      await mutate(
+        (key) =>
+          key === "modelos-carga" ||
+          (Array.isArray(key) && key[0] === "modelos-carga"),
+        undefined,
+        { revalidate: true }
+      )
 
       notify.success(esEdicion ? "Modelo actualizado" : "Modelo creado")
       onSaved?.()

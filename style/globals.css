@@ -29,23 +29,23 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
 
-  /* 🆕 Active del sidebar */
+  /* Active del sidebar */
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-active-foreground: var(--sidebar-active-foreground);
 
-  /* 🆕 Marca Ecotrans */
+  /* Marca Ecotrans */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-dark: var(--brand-dark);
   --color-brand-dark-foreground: var(--brand-dark-foreground);
 
-  /* 🆕 Roles */
+  /* Roles */
   --color-role-super: var(--role-super);
   --color-role-admin: var(--role-admin);
   --color-role-user: var(--role-user);
   --color-role-viewer: var(--role-viewer);
 
-  /* 🆕 Estados */
+  /* Estados */
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
@@ -139,23 +139,23 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 
-  /* 🆕 Active del sidebar — verde Ecotrans */
+  /* Active del sidebar — verde Ecotrans */
   --sidebar-active: #3C4442;
   --sidebar-active-foreground: #ffffff;
 
-  /* 🆕 Marca Ecotrans */
+  /* Marca Ecotrans */
   --brand: #6c9e3c;
   --brand-foreground: #ffffff;
   --brand-dark: #091e3e;
   --brand-dark-foreground: #ffffff;
 
-  /* 🆕 Roles para badges */
+  /* Roles para badges */
   --role-super: #8b5cf6;
   --role-admin: #3b82f6;
   --role-user: #6b7280;
   --role-viewer: #10b981;
 
-  /* 🆕 Estados */
+  /* Estados */
   --success: #16a34a;
   --warning: #f59e0b;
   --info: #0ea5e9;
@@ -207,23 +207,23 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 
-  /* 🆕 Active del sidebar — verde Ecotrans (más claro para dark) */
+  /* Active del sidebar — verde Ecotrans (más claro para dark) */
   --sidebar-active: #86bd4f;
   --sidebar-active-foreground: #091e3e;
 
-  /* 🆕 Marca Ecotrans */
+  /* Marca Ecotrans */
   --brand: #86bd4f;
   --brand-foreground: #091e3e;
   --brand-dark: #4a6fa5;
   --brand-dark-foreground: #ffffff;
 
-  /* 🆕 Roles para badges */
+  /* Roles para badges */
   --role-super: #a78bfa;
   --role-admin: #60a5fa;
   --role-user: #9ca3af;
   --role-viewer: #34d399;
 
-  /* 🆕 Estados */
+  /* Estados */
   --success: #22c55e;
   --warning: #fbbf24;
   --info: #38bdf8;
@@ -240,6 +240,24 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
+  .maplibregl-ctrl-attrib {
+    @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
+  }
+  .maplibregl-ctrl-attrib a {
+    @apply text-muted-foreground!;
+  }
+  .maplibregl-ctrl-attrib a:hover {
+    @apply text-foreground!;
+  }
+  .maplibregl-ctrl-attrib-button {
+    @apply bg-transparent! dark:invert;
   }
 }
 
@@ -261,7 +279,6 @@
 .text-negro {
   color: var(--brand-dark) !important;
 }
-
 
 /* ═══════════════════════════════════════════════════
    NProgress — barra de progreso superior
@@ -300,21 +317,71 @@
    ═══════════════════════════════════════════════════ */
 
 @media print {
-  /* Contenedor de los gráficos */
-  .recharts-responsive-container {
-    width: 100% !important;
-    height: 300px !important;
-    min-height: 300px !important;
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
   }
 
-  /* El SVG interno debe ocupar todo el contenedor */
-  .recharts-responsive-container .recharts-wrapper {
-    width: 100% !important;
-    height: 100% !important;
+  .reporte-grafico {
+    width: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
-  .recharts-responsive-container .recharts-surface {
-    width: 100% !important;
-    height: 100% !important;
+  .reporte-pagina {
+    break-after: page;
   }
+
+  .reporte-tabla {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .reporte-tabla thead {
+    display: table-header-group;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   Personalización de componentes — estilo Maia
+   ═══════════════════════════════════════════════════ */
+
+/* Botones */
+[data-slot="button"] {
+  @apply rounded-full;
+}
+
+[data-slot="button"][data-size="default"] {
+  @apply h-10 px-5;
+}
+
+[data-slot="button"][data-size="sm"] {
+  @apply h-8 px-4;
+}
+
+[data-slot="button"][data-size="lg"] {
+  @apply h-12 px-6;
+}
+
+[data-slot="button"][data-size="icon"] {
+  @apply size-10 p-0;
+}
+
+/* Inputs */
+[data-slot="input"] {
+  @apply h-[42px] rounded-full px-4;
+}
+
+/* Select */
+[data-slot="select-trigger"] {
+  @apply h-[42px] rounded-full px-4;
+}
+
+/* Menú desplegable */
+[data-slot="select-content"] {
+  @apply rounded-xl;
+}
+
+[data-slot="select-item"] {
+  @apply rounded-lg px-3 py-2;
 }

@@ -44,3 +44,104 @@ export async function cambiarActivo(
     throw new Error(err.detail || "Error al cambiar estado")
   }
 }
+
+export type FormatoCarga = {
+  id: number
+  modelo_id: number
+  version: number
+  estado: "BORRADOR" | "PUBLICADO"
+  created_at: string
+  created_by: number | null
+  published_at: string | null
+  published_by: number | null
+}
+
+export type FormatosCargaResponse = {
+  modelo_id: number
+  formatos: FormatoCarga[]
+  publicado: FormatoCarga | null
+}
+
+async function obtenerError(res: Response, mensaje: string): Promise<Error> {
+  const data = await res.json().catch(() => ({}))
+  return new Error(typeof data.detail === "string" ? data.detail : mensaje)
+}
+
+// Generar una nueva versión en BORRADOR
+export async function generarFormato(modeloId: number): Promise<{
+  id: number
+  modelo_id: number
+  version: number
+  estado: "BORRADOR"
+  mensaje: string
+}> {
+  const res = await fetch(
+    `/api/sistema/modelos-carga/${modeloId}/formato/generar`,
+    { method: "POST" }
+  )
+
+  if (!res.ok) {
+    throw await obtenerError(res, "Error al generar formato")
+  }
+
+  return res.json()
+}
+
+// Consultar el historial de versiones
+export async function consultarFormatos(
+  modeloId: number
+): Promise<FormatosCargaResponse> {
+  const res = await fetch(`/api/sistema/modelos-carga/${modeloId}/formato`, {
+    cache: "no-store",
+  })
+
+  if (!res.ok) {
+    throw await obtenerError(res, "Error al consultar formatos")
+  }
+
+  return res.json()
+}
+
+// Publicar manualmente una versión
+export async function publicarFormato(
+  modeloId: number,
+  version: number
+): Promise<void> {
+  const res = await fetch(
+    `/api/sistema/modelos-carga/${modeloId}/formato/publicar`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    }
+  )
+
+  if (!res.ok) {
+    throw await obtenerError(res, "Error al publicar formato")
+  }
+}
+
+// Descargar la última versión publicada
+export async function descargarFormato(modeloId: number): Promise<void> {
+  const res = await fetch(
+    `/api/sistema/modelos-carga/${modeloId}/formato/descargar`,
+    { cache: "no-store" }
+  )
+
+  if (!res.ok) {
+    throw await obtenerError(res, "Error al descargar formato")
+  }
+
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `formato_modelo_${modeloId}.xlsx`
+
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  URL.revokeObjectURL(url)
+}

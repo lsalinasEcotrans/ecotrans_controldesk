@@ -93,12 +93,12 @@ export const appMenu: AppMenuItem[] = [
       {
         key: "cargas.banco-chile",
         title: "Banco de Chile",
-        url: "/dashboard/cargas-masivas/bancochile",
+        url: "/dashboard/cargas/bancochile",
       },
       {
-        key: "cargas.hualpen",
-        title: "Cargas Hualpén",
-        url: "/dashboard/cargas-masivas/hualpen",
+        key: "cargas.gestion-cargas",
+        title: "Gestión de Cargas",
+        url: "/dashboard/cargas/gestion-cargas",
       },
     ],
   },

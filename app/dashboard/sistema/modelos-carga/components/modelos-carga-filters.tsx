@@ -42,7 +42,13 @@ export default function ModelosCargaFilters({
         onValueChange={(v) => onChange({ tipo: v === "all" ? "" : (v ?? "") })}
       >
         <SelectTrigger className="w-40">
-          <SelectValue placeholder="Tipo" />
+          <SelectValue placeholder="Tipo">
+            {tipo === "persistente"
+              ? "Persistente"
+              : tipo === "directo"
+                ? "Directo"
+                : "Todos los tipos"}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos los tipos</SelectItem>
@@ -58,7 +64,13 @@ export default function ModelosCargaFilters({
         }
       >
         <SelectTrigger className="w-40">
-          <SelectValue placeholder="Estado" />
+          <SelectValue placeholder="Estado">
+            {activo === "true"
+              ? "Activos"
+              : activo === "false"
+                ? "Inactivos"
+                : "Todos"}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos</SelectItem>

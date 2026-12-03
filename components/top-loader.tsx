@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, Suspense } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import NProgress from "nprogress"
 
@@ -10,7 +10,7 @@ NProgress.configure({
   minimum: 0.1,
 })
 
-export function TopLoader() {
+function TopLoaderContent() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -22,7 +22,7 @@ export function TopLoader() {
   // Interceptar clicks en links internos → inicia la barra
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      // Ignorar si tiene modificadores (abrir en nueva pestaña, etc.)
+      // Ignorar si tiene modificadores
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       if (e.button !== 0) return
 
@@ -40,6 +40,7 @@ export function TopLoader() {
 
       // Ignorar si es la misma ruta
       const currentPath = window.location.pathname + window.location.search
+
       if (href === currentPath) return
 
       NProgress.start()
@@ -50,4 +51,13 @@ export function TopLoader() {
   }, [])
 
   return null
+}
+
+// Suspense para compatibilidad con el prerenderizado de Next.js
+export function TopLoader() {
+  return (
+    <Suspense fallback={null}>
+      <TopLoaderContent />
+    </Suspense>
+  )
 }
