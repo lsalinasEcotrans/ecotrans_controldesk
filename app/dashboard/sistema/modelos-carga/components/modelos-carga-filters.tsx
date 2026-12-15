@@ -50,7 +50,7 @@ export default function ModelosCargaFilters({
                 : "Todos los tipos"}
           </SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="w-60">
           <SelectItem value="all">Todos los tipos</SelectItem>
           <SelectItem value="persistente">Persistente</SelectItem>
           <SelectItem value="directo">Directo</SelectItem>

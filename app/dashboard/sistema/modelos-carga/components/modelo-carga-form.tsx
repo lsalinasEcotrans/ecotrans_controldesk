@@ -20,11 +20,19 @@ import {
   FileText,
   Note,
   ChatCircle,
+  PencilSimple,
+  Plus,
+  Copy,
+  ArrowRight,
+  Database,
+  Table as TableIcon,
 } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
@@ -158,7 +166,7 @@ function ConfigPorOrigen({
       />
     )
   }
-  if (origen === "plantilla" && campo.personalizable) {
+  if (origen === "plantilla") {
     return (
       <Input
         value={valor}
@@ -193,9 +201,10 @@ function FilaPersistente({
   onOrigenChange: (v: string) => void
   onValorChange: (v: string) => void
 }) {
-  const origenesDisponibles = campo.personalizable
-    ? [...ORIGENES_BASE, ORIGEN_PLANTILLA]
-    : ORIGENES_BASE
+  const origenesDisponibles =
+    campo.personalizable || origen === "plantilla"
+      ? [...ORIGENES_BASE, ORIGEN_PLANTILLA]
+      : ORIGENES_BASE
 
   return (
     <div className="grid grid-cols-12 items-center gap-3 border-b py-3 last:border-b-0">
@@ -213,8 +222,16 @@ function FilaPersistente({
       </div>
       <div className="col-span-2">
         <Select value={origen} onValueChange={(v) => onOrigenChange(v ?? "")}>
-          <SelectTrigger className="h-8">
-            <SelectValue placeholder="Origen" />
+          <SelectTrigger
+            className="h-8 w-full"
+            aria-label={`Origen de ${campo.etiqueta}`}
+          >
+            <SelectValue placeholder="Origen">
+              {
+                origenesDisponibles.find((opcion) => opcion.value === origen)
+                  ?.label
+              }
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {origenesDisponibles.map((o) => (
@@ -225,7 +242,7 @@ function FilaPersistente({
           </SelectContent>
         </Select>
       </div>
-      <div className="col-span-5">
+      <div className="col-span-5 min-w-0">
         <ConfigPorOrigen
           campo={campo}
           origen={origen}
@@ -286,9 +303,14 @@ export type ModeloCargaFormValue = {
 type Props = {
   modelo?: ModeloCargaFormValue
   onSaved?: () => void
+  esClon?: boolean
 }
 
-export default function ModeloCargaForm({ modelo, onSaved }: Props) {
+export default function ModeloCargaForm({
+  modelo,
+  onSaved,
+  esClon = false,
+}: Props) {
   const router = useRouter()
   const { mutate } = useSWRConfig()
   const esEdicion = !!modelo?.id
@@ -356,7 +378,10 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
             visible: !!modelo.campos[k].visible,
             requerido: !!modelo.campos[k].requerido,
             origen: modelo.campos[k].origen ?? "excel",
-            valor: modelo.campos[k].valor ?? modelo.campos[k].plantilla ?? "",
+            valor:
+              modelo.campos[k].origen === "plantilla"
+                ? (modelo.campos[k].plantilla ?? modelo.campos[k].valor ?? "")
+                : (modelo.campos[k].valor ?? modelo.campos[k].plantilla ?? ""),
           }
         }
       }
@@ -377,7 +402,10 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
     return base as Record<string, boolean>
   })
 
-  const [saving, setSaving] = React.useState(false)
+  const [accionGuardado, setAccionGuardado] = React.useState<
+    "borrador" | "activar" | null
+  >(null)
+  const saving = accionGuardado !== null
 
   const updatePersistente = (key: string, patch: Partial<Config>) =>
     setConfigPersistente((prev) => ({
@@ -386,6 +414,12 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
     }))
 
   // ─── Construir campos ───
+  const [sentido, setSentido] = React.useState<"directo" | "invertido">(
+    modelo?.campos?._sentido_direcciones === "invertido"
+      ? "invertido"
+      : "directo"
+  )
+
   const construirCampos = (): Record<string, any> => {
     const out: Record<string, any> = {}
 
@@ -427,7 +461,50 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
       }
     }
 
+    if (tipo === "persistente") out._sentido_direcciones = sentido
     return out
+  }
+
+  const [camposIniciales] = React.useState(() =>
+    esClon ? construirCampos() : null
+  )
+
+  function camposParaGuardar() {
+    const actuales = construirCampos()
+    if (!camposIniciales || !modelo || tipo !== modelo.tipo) return actuales
+
+    // Una copia conserva los valores originales que el usuario no editó.
+    const copia = { ...modelo.campos }
+    for (const clave of new Set([
+      ...Object.keys(camposIniciales),
+      ...Object.keys(actuales),
+    ])) {
+      const inicial = camposIniciales[clave]
+      const actual = actuales[clave]
+      if (JSON.stringify(inicial) === JSON.stringify(actual)) continue
+      if (actual === undefined) {
+        delete copia[clave]
+      } else if (
+        inicial &&
+        typeof inicial === "object" &&
+        typeof actual === "object" &&
+        copia[clave]
+      ) {
+        const campo = { ...copia[clave] }
+        for (const propiedad of new Set([
+          ...Object.keys(inicial),
+          ...Object.keys(actual),
+        ])) {
+          if (inicial[propiedad] === actual[propiedad]) continue
+          if (propiedad in actual) campo[propiedad] = actual[propiedad]
+          else delete campo[propiedad]
+        }
+        copia[clave] = campo
+      } else {
+        copia[clave] = actual
+      }
+    }
+    return copia
   }
 
   const guardar = async (activar: boolean) => {
@@ -436,7 +513,12 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
       return
     }
 
-    setSaving(true)
+    if (tipo === "persistente" && !convenio?.accountCode?.trim()) {
+      notify.error("Selecciona un convenio con código")
+      return
+    }
+
+    setAccionGuardado(activar ? "activar" : "borrador")
     try {
       const payload = {
         nombre: nombre.trim(),
@@ -446,7 +528,7 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
         convenio_nombre: convenio?.displayName ?? null,
         convenio_account_code: convenio?.accountCode ?? null,
         activo: activar,
-        campos: construirCampos(),
+        campos: camposParaGuardar(),
       }
       console.log("PAYLOAD A ENVIAR:", JSON.stringify(payload, null, 2))
       const url = esEdicion
@@ -491,49 +573,82 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
     } catch (e: any) {
       notify.error(e.message || "Error al guardar")
     } finally {
-      setSaving(false)
+      setAccionGuardado(null)
     }
   }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-8">
-      {/* Encabezado */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            {esEdicion ? "Editar modelo de carga" : "Nuevo modelo de carga"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Define la estructura del proceso de carga masiva
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => router.push("/dashboard/sistema/modelos-carga")}
-            disabled={saving}
-          >
-            <XCircle /> Cancelar
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => guardar(false)}
-            disabled={saving}
-          >
-            <FloppyDisk /> Guardar borrador
-          </Button>
-          <Button onClick={() => guardar(true)} disabled={saving}>
-            <CheckCircle /> Guardar y activar
-          </Button>
-        </div>
-      </div>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div
+              aria-hidden="true"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted"
+            >
+              {esEdicion ? (
+                <PencilSimple className="size-5" />
+              ) : esClon ? (
+                <Copy className="size-5" />
+              ) : (
+                <Plus className="size-5" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs text-muted-foreground">
+                Administración de modelos de carga
+              </p>
+              <h1 className="text-xl font-semibold">
+                {esEdicion
+                  ? "Editar modelo de carga"
+                  : esClon
+                    ? "Clonar modelo de carga"
+                    : "Nuevo modelo de carga"}
+              </h1>
+              <CardDescription>
+                Personaliza la estructura y el comportamiento de las cargas
+                masivas.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        {modelo && (
+          <CardContent>
+            <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  Modelo seleccionado
+                </p>
+                <p className="text-sm font-semibold break-words">
+                  {modelo.nombre}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Badge
+                  variant="secondary"
+                  className={
+                    modelo.activo
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                      : undefined
+                  }
+                >
+                  {modelo.activo ? "Activo" : "Inactivo"}
+                </Badge>
+                <Badge variant="secondary" className="capitalize">
+                  {modelo.tipo}
+                </Badge>
+              </div>
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
       {/* Bloque A */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Configuración fija</CardTitle>
+              <CardTitle>Configuración general</CardTitle>
               <CardDescription>
                 Datos que se repiten en todos los servicios del modelo
               </CardDescription>
@@ -544,7 +659,7 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label>Nombre *</Label>
             <Input
@@ -561,26 +676,47 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
               placeholder="Descripción opcional"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Tipo</Label>
-            <Select
+          <div className="col-span-full space-y-2">
+            <Label id="tipo-modelo">Tipo de modelo</Label>
+            <RadioGroup
+              aria-labelledby="tipo-modelo"
               value={tipo}
-              onValueChange={(v) =>
-                setTipo((v as "persistente" | "directo") ?? "persistente")
-              }
+              className="sm:grid-cols-2"
+              onValueChange={(valor) => {
+                if (valor === "persistente" || valor === "directo")
+                  setTipo(valor)
+              }}
             >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="persistente">Persistente</SelectItem>
-                <SelectItem value="directo">Directo</SelectItem>
-              </SelectContent>
-            </Select>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary/50 has-data-checked:bg-accent">
+                <Database className="size-5 shrink-0" />
+                <span className="flex-1 space-y-1">
+                  <span className="block font-medium">Persistente</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Usa los pasajeros guardados del convenio.
+                  </span>
+                </span>
+                <RadioGroupItem value="persistente" />
+              </Label>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary/50 has-data-checked:bg-accent">
+                <TableIcon className="size-5 shrink-0" />
+                <span className="flex-1 space-y-1">
+                  <span className="block font-medium">Directo</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Usa los datos del archivo Excel.
+                  </span>
+                </span>
+                <RadioGroupItem value="directo" />
+              </Label>
+            </RadioGroup>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Convenio *</Label>
             <ConvenioCombobox value={convenio} onChange={setConvenio} />
+            {convenio && (
+              <p className="text-xs text-muted-foreground">
+                Código de cuenta: {convenio.accountCode}
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Atributo</Label>
@@ -589,11 +725,79 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
         </CardContent>
       </Card>
 
+      {tipo === "persistente" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Nómina y direcciones</CardTitle>
+            <CardDescription>
+              Los modelos de este convenio comparten la lista de pasajeros. Cada
+              modelo define cómo usar sus direcciones al preparar un servicio.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Label htmlFor="sentido-direcciones">Sentido del viaje</Label>
+            <Select
+              value={sentido}
+              onValueChange={(valor) => {
+                if (valor === "directo" || valor === "invertido")
+                  setSentido(valor)
+              }}
+            >
+              <SelectTrigger
+                id="sentido-direcciones"
+                aria-describedby="ayuda-sentido-direcciones"
+                className="w-full sm:max-w-sm"
+              >
+                <SelectValue>
+                  {sentido === "directo"
+                    ? "Origen → Destino"
+                    : "Destino → Origen (retorno)"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="directo">Origen → Destino</SelectItem>
+                <SelectItem value="invertido">
+                  Destino → Origen (retorno)
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <div
+              aria-hidden="true"
+              className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3 sm:p-4"
+            >
+              <div className="flex-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 p-3 text-center">
+                <p className="font-medium">
+                  {sentido === "directo" ? "Origen" : "Destino"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Inicio del viaje
+                </p>
+              </div>
+              <ArrowRight className="size-5 shrink-0 text-muted-foreground" />
+              <div className="flex-1 rounded-md border border-blue-500/25 bg-blue-500/10 p-3 text-center">
+                <p className="font-medium">
+                  {sentido === "directo" ? "Destino" : "Origen"}
+                </p>
+                <p className="text-xs text-muted-foreground">Fin del viaje</p>
+              </div>
+            </div>
+            <p
+              id="ayuda-sentido-direcciones"
+              className="text-sm text-muted-foreground"
+            >
+              {sentido === "directo"
+                ? "El viaje comienza en el origen guardado del pasajero y termina en su destino."
+                : "El viaje comienza en el destino guardado y termina en el origen. La ficha del pasajero conserva ambas direcciones."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Clave de búsqueda */}
       {tipo === "persistente" && (
         <Card>
           <CardHeader>
-            <CardTitle>Clave de búsqueda</CardTitle>
+            <CardTitle>Identificación del pasajero</CardTitle>
             <CardDescription>
               Elige cuál de los dos campos identifica al pasajero en la carga
             </CardDescription>
@@ -604,16 +808,31 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
               onValueChange={(v) =>
                 setClaveBusqueda((v as "rut" | "telefono") ?? "rut")
               }
-              className="flex gap-6"
+              className="sm:grid-cols-2"
             >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="rut" id="clave-rut" />
-                <Label htmlFor="clave-rut">RUT</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="telefono" id="clave-telefono" />
-                <Label htmlFor="clave-telefono">Teléfono</Label>
-              </div>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary/50 has-data-checked:bg-accent">
+                <IdentificationCard
+                  className="size-5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="flex-1 space-y-1">
+                  <span className="block font-medium">RUT</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Valida e identifica al pasajero por su RUT.
+                  </span>
+                </span>
+                <RadioGroupItem value="rut" />
+              </Label>
+              <Label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary/50 has-data-checked:bg-accent">
+                <Phone className="size-5 shrink-0" aria-hidden="true" />
+                <span className="flex-1 space-y-1">
+                  <span className="block font-medium">Teléfono</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Valida e identifica al pasajero por su número de teléfono.
+                  </span>
+                </span>
+                <RadioGroupItem value="telefono" />
+              </Label>
             </RadioGroup>
           </CardContent>
         </Card>
@@ -622,7 +841,7 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
       {/* Bloque B */}
       <Card>
         <CardHeader>
-          <CardTitle>Campos del proceso</CardTitle>
+          <CardTitle>Configuración de campos</CardTitle>
           <CardDescription>
             {tipo === "persistente"
               ? "Configura qué campos se usan, si son obligatorios y de dónde viene su valor."
@@ -683,6 +902,54 @@ export default function ModeloCargaForm({ modelo, onSaved }: Props) {
               ))}
             </>
           )}
+        </CardContent>
+      </Card>
+      <Card aria-busy={saving}>
+        <CardHeader>
+          <CardTitle>Guardar configuración</CardTitle>
+          <CardDescription>
+            Guarda el modelo como borrador o déjalo activo para su uso.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <span className="sr-only" role="status">
+            {saving ? "Guardando modelo de carga" : ""}
+          </span>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => router.push("/dashboard/sistema/modelos-carga")}
+              disabled={saving}
+            >
+              <XCircle /> Cancelar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => guardar(false)}
+              disabled={saving}
+            >
+              {accionGuardado === "borrador" ? (
+                <>
+                  <Spinner aria-hidden="true" /> Guardando borrador…
+                </>
+              ) : (
+                <>
+                  <FloppyDisk /> Guardar borrador
+                </>
+              )}
+            </Button>
+            <Button onClick={() => guardar(true)} disabled={saving}>
+              {accionGuardado === "activar" ? (
+                <>
+                  <Spinner aria-hidden="true" /> Guardando y activando…
+                </>
+              ) : (
+                <>
+                  <CheckCircle /> Guardar y activar
+                </>
+              )}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

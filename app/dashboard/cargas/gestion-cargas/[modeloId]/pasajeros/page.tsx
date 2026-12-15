@@ -1,13 +1,16 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
-import { useParams } from "next/navigation"
+import { useEffect, useState } from "react"
+import { useParams, usePathname, useRouter } from "next/navigation"
 
 import {
   ArrowLeft,
   Database,
   Plus,
+  PencilSimple,
+  Trash,
+  Power,
   UploadSimple,
   MagnifyingGlass,
   Users,
@@ -31,74 +34,109 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { useModelosCarga } from "@/app/dashboard/sistema/modelos-carga/hooks/use-modelos-carga"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { notify } from "@/lib/toast"
+import { useActualizarPasajeros, usePasajeros } from "../../hooks/use-pasajeros"
+import {
+  consultarPasajeros,
+  rutaApiPasajeros,
+  type Pasajero,
+} from "../../services/pasajeros-api"
 
 const RECURSO = "cargas.gestion-cargas"
 const RUTA_BASE = "/dashboard/cargas/gestion-cargas"
 
-const COLUMNAS = ["RUT", "Pasajero", "Teléfono", "Grupo", "Estado"]
+const COLUMNAS = [
+  "RUT",
+  "Pasajero",
+  "Teléfono",
+  "Grupo",
+  "Origen",
+  "Destino",
+  "Estado",
+]
 
 export default function PasajerosPage() {
-  const { hasPermiso } = useUser()
+  const { hasPermiso, loading } = useUser()
+  const puedeVer = hasPermiso(RECURSO, "VER")
   const puedeEjecutar = hasPermiso(RECURSO, "EJECUTAR")
-
-  const params = useParams<{ modeloId: string }>()
-  const modeloId = Number(params.modeloId)
-
-  // Consulta real de modelos de carga
-  const { modelos, isLoading, error } = useModelosCarga()
-
-  const modelo = modelos.find((item) => item.id === modeloId)
-
-  // Filtros
+  const router = useRouter()
+  const pathname = usePathname()
+  const { modeloId: parametro } = useParams<{ modeloId: string }>()
+  const modeloId = Number(parametro)
+  const modeloIdValido = Number.isSafeInteger(modeloId) && modeloId > 0
   const [busqueda, setBusqueda] = useState("")
   const [estado, setEstado] = useState<"activos" | "inactivos">("activos")
+  const [offset, setOffset] = useState(0)
+  const [pendiente, setPendiente] = useState<Pasajero | null>(null)
+  const [cambiandoEstado, setCambiandoEstado] = useState(false)
+  const { data, isLoading, error } = usePasajeros(
+    modeloId,
+    estado === "activos",
+    busqueda.trim(),
+    offset,
+    modeloIdValido && !loading && puedeVer
+  )
+  const actualizar = useActualizarPasajeros(modeloId)
 
-  // Validar identificador
-  const modeloIdValido = Number.isSafeInteger(modeloId) && modeloId > 0
+  useEffect(() => {
+    if (!loading && !puedeVer) {
+      router.replace(
+        `/dashboard/sin-acceso?from=${encodeURIComponent(pathname)}`
+      )
+    }
+  }, [loading, puedeVer, router, pathname])
 
-  // Estado de carga
-  if (isLoading && modeloIdValido) {
-    return (
-      <div className="space-y-6 p-6">
-        <ChildrenLoader />
-      </div>
-    )
+  if (loading || !puedeVer) return null
+
+  const reactivar = pendiente?.activo === false
+
+  async function cambiarEstado() {
+    if (!pendiente || !puedeEjecutar || cambiandoEstado) return
+    setCambiandoEstado(true)
+    try {
+      const respuesta = await consultarPasajeros<{ mensaje: string }>(
+        `${rutaApiPasajeros(modeloId)}/${pendiente.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ activo: reactivar }),
+        }
+      )
+      setPendiente(null)
+      if (data?.pasajeros.length === 1 && offset > 0)
+        setOffset(Math.max(0, offset - data.limit))
+      await actualizar(pendiente.id)
+      notify.success(respuesta.mensaje)
+    } catch (error) {
+      notify.error(
+        error instanceof Error
+          ? error.message
+          : "No se pudo cambiar el estado del pasajero."
+      )
+    } finally {
+      setCambiandoEstado(false)
+    }
   }
 
-  // Validaciones
   const mensajeError = !modeloIdValido
     ? "El identificador del modelo no es válido."
-    : error
-      ? error.message || "No se pudo cargar el modelo."
-      : !modelo
-        ? "El modelo de carga no existe."
-        : !modelo.activo
-          ? "El modelo de carga está inactivo."
-          : modelo.tipo !== "persistente"
-            ? "Este modelo no permite gestionar pasajeros."
-            : null
-
-  if (mensajeError || !modelo) {
-    return (
-      <div className="space-y-4 p-6">
-        <div className="flex items-center gap-2 text-destructive">
-          <WarningCircle className="size-5" />
-
-          <p className="text-sm">{mensajeError}</p>
-        </div>
-
-        <Button
-          variant="outline"
-          nativeButton={false}
-          render={<Link href={RUTA_BASE} />}
-        >
-          <ArrowLeft className="size-4" />
-          Volver a gestión de cargas
-        </Button>
-      </div>
-    )
-  }
+    : error?.message
 
   return (
     <div className="space-y-6 p-6">
@@ -134,17 +172,14 @@ export default function PasajerosPage() {
             <div className="min-w-0 space-y-1">
               <p className="text-xs text-muted-foreground">Modelo de carga</p>
 
-              <h2 className="text-lg font-semibold">{modelo.nombre}</h2>
-
-              <p className="text-sm text-muted-foreground">
-                {[modelo.convenio_account_code, modelo.convenio_nombre]
-                  .filter(Boolean)
-                  .join(" — ") || "Sin convenio"}
-              </p>
+              <h2 className="text-lg font-semibold">
+                {data?.modelo_nombre ??
+                  (isLoading ? "Cargando…" : `Modelo ${parametro}`)}
+              </h2>
             </div>
           </div>
 
-          <Badge variant="default">Activo</Badge>
+          {data && <Badge variant="default">Activo</Badge>}
         </div>
       </div>
 
@@ -156,14 +191,22 @@ export default function PasajerosPage() {
           <Input
             placeholder="Buscar por nombre, RUT o teléfono..."
             value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            maxLength={150}
+            onChange={(e) => {
+              setBusqueda(e.target.value)
+              setOffset(0)
+            }}
             className="pl-9"
           />
         </div>
 
-        {puedeEjecutar && (
+        {puedeEjecutar && data && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" disabled>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={`${RUTA_BASE}/${modeloId}/pasajeros/importar`} />}
+            >
               <UploadSimple className="size-4" />
               Cargar Excel
             </Button>
@@ -187,6 +230,7 @@ export default function PasajerosPage() {
         onValueChange={(value) => {
           if (value === "activos" || value === "inactivos") {
             setEstado(value)
+            setOffset(0)
           }
         }}
       >
@@ -215,25 +259,168 @@ export default function PasajerosPage() {
           </TableHeader>
 
           <TableBody>
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNAS.length}
-                className="px-4 py-12 text-center"
-              >
-                <div className="flex flex-col items-center gap-2">
-                  <Users className="size-8 text-muted-foreground" />
+            {isLoading || mensajeError || !data?.pasajeros.length ? (
+              <TableRow>
+                <TableCell
+                  colSpan={COLUMNAS.length}
+                  className="px-4 py-12 text-center"
+                >
+                  {isLoading ? (
+                    <ChildrenLoader />
+                  ) : (
+                    <div className="flex flex-col items-center gap-2">
+                      {mensajeError ? (
+                        <WarningCircle className="size-6 text-destructive" />
+                      ) : (
+                        <Users className="size-6 text-muted-foreground" />
+                      )}
+                      <p
+                        role={mensajeError ? "alert" : "status"}
+                        className="text-sm"
+                      >
+                        {mensajeError ??
+                          `No hay pasajeros ${estado} para mostrar.`}
+                      </p>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ) : (
+              data.pasajeros.map((pasajero) => {
+                const datos = pasajero.datos
+                const celdas = (
+                  <>
+                    <TableCell>
+                      {(typeof datos.rut === "string" && datos.rut) || "—"}
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      {(typeof datos.pasajero === "string" && datos.pasajero) ||
+                        "—"}
+                    </TableCell>
+                    <TableCell>
+                      {(typeof datos.telefono === "string" && datos.telefono) ||
+                        "—"}
+                    </TableCell>
+                    <TableCell>
+                      {(typeof datos.grupo === "string" && datos.grupo) || "—"}
+                    </TableCell>
+                    <TableCell className="max-w-63 text-xs font-normal wrap-break-word whitespace-normal">
+                      {(typeof datos.origen === "object" &&
+                        datos.origen?.direccion) ||
+                        "—"}
+                    </TableCell>
 
-                  <p className="text-sm font-medium">Listado de pasajeros</p>
-
-                  <p className="text-xs text-muted-foreground">
-                    Consulta de pasajeros pendiente de conectar.
-                  </p>
-                </div>
-              </TableCell>
-            </TableRow>
+                    <TableCell className="max-w-63 text-xs font-normal wrap-break-word whitespace-normal">
+                      {(typeof datos.destino === "object" &&
+                        datos.destino?.direccion) ||
+                        "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={pasajero.activo ? "default" : "secondary"}
+                      >
+                        {pasajero.activo ? "Activo" : "Inactivo"}
+                      </Badge>
+                    </TableCell>
+                  </>
+                )
+                if (!puedeEjecutar)
+                  return <TableRow key={pasajero.id}>{celdas}</TableRow>
+                return (
+                  <ContextMenu key={pasajero.id}>
+                    <ContextMenuTrigger render={<TableRow />}>
+                      {celdas}
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItem
+                        render={
+                          <Link
+                            href={`${RUTA_BASE}/${modeloId}/pasajeros/${pasajero.id}/editar`}
+                          />
+                        }
+                      >
+                        <PencilSimple /> Editar
+                      </ContextMenuItem>
+                      <ContextMenuItem
+                        onClick={() => setPendiente(pasajero)}
+                        className="text-destructive"
+                      >
+                        {pasajero.activo ? (
+                          <>
+                            <Trash /> Desactivar
+                          </>
+                        ) : (
+                          <>
+                            <Power /> Reactivar
+                          </>
+                        )}
+                      </ContextMenuItem>
+                    </ContextMenuContent>
+                  </ContextMenu>
+                )
+              })
+            )}
           </TableBody>
         </Table>
       </div>
+      {data && data.total > data.limit && (
+        <div className="flex items-center justify-end gap-3">
+          <span className="text-sm text-muted-foreground">
+            {data.offset + 1}–{data.offset + data.pasajeros.length} de{" "}
+            {data.total}
+          </span>
+          <Button
+            variant="outline"
+            disabled={offset === 0}
+            onClick={() => setOffset(offset - data.limit)}
+          >
+            Anterior
+          </Button>
+          <Button
+            variant="outline"
+            disabled={offset + data.limit >= data.total}
+            onClick={() => setOffset(offset + data.limit)}
+          >
+            Siguiente
+          </Button>
+        </div>
+      )}
+
+      <AlertDialog
+        open={puedeEjecutar && pendiente !== null}
+        onOpenChange={(open) => {
+          if (!open && !cambiandoEstado) setPendiente(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {reactivar ? "¿Reactivar pasajero?" : "¿Desactivar pasajero?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {reactivar
+                ? "El pasajero volverá a la pestaña Activos."
+                : "El pasajero pasará a la pestaña Inactivos y se conservará su registro."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cambiandoEstado}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cambiandoEstado}
+              onClick={cambiarEstado}
+              className="text-destructive-foreground bg-destructive text-white hover:bg-destructive/90"
+            >
+              {cambiandoEstado
+                ? "Guardando…"
+                : reactivar
+                  ? "Reactivar"
+                  : "Desactivar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation"
 import useSWR from "swr"
 import { ArrowLeft } from "@phosphor-icons/react"
 
+import { ChildrenLoader } from "@/components/children-loader"
 import { Button } from "@/components/ui/button"
 import ModeloCargaForm from "../../components/modelo-carga-form"
 import type { ModeloCargaFormValue } from "../../components/modelo-carga-form"
@@ -22,6 +23,10 @@ export default function EditarModeloPage() {
   const params = useParams()
   const router = useRouter()
   const id = Number(params.id)
+  const { data: nombreModelo } = useSWR<string>(
+    ["nombre-modelo-carga", id],
+    null
+  )
 
   const { data, error, isLoading } = useSWR(
     id ? `/api/sistema/modelos-carga/${id}` : null,
@@ -29,7 +34,12 @@ export default function EditarModeloPage() {
   )
 
   if (isLoading) {
-    return <div className="p-8 text-sm text-muted-foreground">Cargando…</div>
+    return (
+      <ChildrenLoader
+        title={nombreModelo ?? "modelo de carga"}
+        description="Estamos preparando el formulario de edición."
+      />
+    )
   }
 
   if (error || !data) {
@@ -56,13 +66,16 @@ export default function EditarModeloPage() {
     <div>
       <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-6 pt-8">
         <Button
-          variant="ghost"
-          size="icon"
+          variant="outline"
+          className="w-fit gap-2"
           onClick={() => router.push(`/dashboard/sistema/modelos-carga/${id}`)}
         >
           <ArrowLeft />
+
+          <span className="text-sm text-muted-foreground">
+            Volver al detalle
+          </span>
         </Button>
-        <span className="text-sm text-muted-foreground">Volver al detalle</span>
       </div>
       <ModeloCargaForm modelo={modelo} />
     </div>

@@ -9,23 +9,24 @@ import {
   FloppyDisk,
   Calendar,
   SpinnerGap,
+  IdentificationCard,
+  Phone,
+  Users,
+  Hash,
+  Clock,
+  ClipboardText,
+  Buildings,
 } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-
 import { AddressAutocomplete } from "@/components/ghost/address-autocomplete"
-
 import type { DireccionGeorreferenciada } from "@/services/ghost/types"
-
 import { coordenadasValidas } from "@/services/ghost/ghost-api"
 
-// ============================================
 // CATÁLOGO DE CAMPOS
-// ============================================
-
 export const CAMPOS_SERVICIO = [
   "ng",
   "os",
@@ -44,14 +45,9 @@ export const CAMPOS_SERVICIO = [
   "nota_conductor",
 ] as const
 
-// ============================================
 // TIPOS
-// ============================================
-
 export type PasajeroCampo = (typeof CAMPOS_SERVICIO)[number]
-
 export type PasajeroCampoDireccion = "origen" | "destino"
-
 export type PasajeroCampoTexto = Exclude<PasajeroCampo, PasajeroCampoDireccion>
 
 export type PasajeroFormData = Partial<
@@ -76,14 +72,15 @@ interface PasajeroFormProps {
   modo?: "crear" | "editar"
   guardando?: boolean
   puedeGuardar?: boolean
+  onDireccionChange?: (
+    campo: PasajeroCampoDireccion,
+    direccion: DireccionGeorreferenciada | null
+  ) => void
   onSubmit?: (data: PasajeroFormData) => void | Promise<void>
   onCancel: () => void
 }
 
-// ============================================
 // ETIQUETAS
-// ============================================
-
 const LABELS: Record<PasajeroCampo, string> = {
   ng: "NG",
   os: "Orden de servicio",
@@ -102,14 +99,11 @@ const LABELS: Record<PasajeroCampo, string> = {
   nota_conductor: "Nota para el conductor",
 }
 
-// ============================================
 // PLACEHOLDERS
-// ============================================
-
 const PLACEHOLDERS: Record<PasajeroCampo, string> = {
   ng: "Ingresar NG",
   os: "Ingresar orden de servicio",
-  rut: "12345678-9",
+  rut: "123456789",
   hora: "",
   fecha: "",
   grupo: "Ingresar grupo",
@@ -117,16 +111,29 @@ const PLACEHOLDERS: Record<PasajeroCampo, string> = {
   origen: "Buscar dirección de origen",
   destino: "Buscar dirección de destino",
   pasajero: "Ingresar nombre completo",
-  telefono: "+56912345678",
+  telefono: "912345678",
   solicitante: "Ingresar solicitante",
   centro_costo: "Ingresar centro de costo",
   nota_central: "Ingresar nota para la central",
   nota_conductor: "Ingresar nota para el conductor",
 }
 
-// ============================================
 // SECCIONES DEL FORMULARIO
-// ============================================
+const ICONOS_INPUT = {
+  ng: Hash,
+  os: ClipboardText,
+  rut: IdentificationCard,
+  hora: Clock,
+  fecha: Calendar,
+  grupo: Users,
+  motivo: Note,
+  pasajero: User,
+  telefono: Phone,
+  solicitante: User,
+  centro_costo: Buildings,
+  nota_central: Note,
+  nota_conductor: Note,
+} satisfies Record<PasajeroCampoTexto, typeof User>
 
 const CAMPOS_PERSONALES: PasajeroCampo[] = [
   "rut",
@@ -153,10 +160,7 @@ const CAMPOS_TEXTAREA: PasajeroCampo[] = [
   "nota_conductor",
 ]
 
-// ============================================
 // COMPONENTE
-// ============================================
-
 export function PasajeroForm({
   campos,
   claveBusqueda,
@@ -166,23 +170,18 @@ export function PasajeroForm({
   puedeGuardar = false,
   onSubmit,
   onCancel,
+  onDireccionChange,
 }: PasajeroFormProps) {
   const [formData, setFormData] = useState<PasajeroFormData>(datosIniciales)
-
   const [errores, setErrores] = useState<
     Partial<Record<PasajeroCampo, string>>
   >({})
 
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
-
   const [enviando, setEnviando] = useState(false)
-
   const ocupado = guardando || enviando
 
-  // ============================================
   // CONFIGURACIÓN DINÁMICA
-  // ============================================
-
   function esVisible(campo: PasajeroCampo): boolean {
     return campo === claveBusqueda || campos[campo]?.visible === true
   }
@@ -195,10 +194,7 @@ export function PasajeroForm({
     return lista.some(esVisible)
   }
 
-  // ============================================
   // ACTUALIZAR CAMPOS
-  // ============================================
-
   function actualizarCampo<K extends PasajeroCampo>(
     campo: K,
     valor: PasajeroFormData[K]
@@ -216,10 +212,7 @@ export function PasajeroForm({
     setErrorGeneral(null)
   }
 
-  // ============================================
   // VALIDACIONES
-  // ============================================
-
   function validarFormulario(): boolean {
     const nuevosErrores: Partial<Record<PasajeroCampo, string>> = {}
 
@@ -227,7 +220,6 @@ export function PasajeroForm({
       if (!esVisible(campo)) continue
 
       // Validar direcciones georreferenciadas.
-
       if (campo === "origen" || campo === "destino") {
         const direccion = formData[campo]
 
@@ -254,7 +246,6 @@ export function PasajeroForm({
       }
 
       // Validar campos tradicionales.
-
       const valor = formData[campo]?.trim() ?? ""
 
       if (esRequerido(campo) && !valor) {
@@ -267,10 +258,7 @@ export function PasajeroForm({
     return Object.keys(nuevosErrores).length === 0
   }
 
-  // ============================================
   // ENVÍO DEL FORMULARIO
-  // ============================================
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -288,14 +276,12 @@ export function PasajeroForm({
       if (!esVisible(campo)) continue
 
       // Conservar el objeto completo de la dirección.
-
       if (campo === "origen" || campo === "destino") {
         datos[campo] = formData[campo] ?? null
         continue
       }
 
       // Normalizar campos de texto.
-
       datos[campo] = formData[campo]?.trim() ?? ""
     }
 
@@ -314,10 +300,7 @@ export function PasajeroForm({
     }
   }
 
-  // ============================================
   // TIPO DE INPUT
-  // ============================================
-
   function obtenerTipoInput(campo: PasajeroCampo): string {
     switch (campo) {
       case "telefono":
@@ -334,20 +317,14 @@ export function PasajeroForm({
     }
   }
 
-  // ============================================
   // RENDER DINÁMICO DE CAMPOS
-  // ============================================
-
   function renderCampo(campo: PasajeroCampo) {
     if (!esVisible(campo)) return null
 
     const requerido = esRequerido(campo)
     const error = errores[campo]
 
-    // ============================================
     // DIRECCIONES GEORREFERENCIADAS
-    // ============================================
-
     if (campo === "origen" || campo === "destino") {
       return (
         <div key={campo} className="space-y-2 md:col-span-2">
@@ -355,7 +332,10 @@ export function PasajeroForm({
             label={LABELS[campo]}
             placeholder={PLACEHOLDERS[campo]}
             value={formData[campo] ?? null}
-            onChange={(direccion) => actualizarCampo(campo, direccion)}
+            onChange={(direccion) => {
+              actualizarCampo(campo, direccion)
+              onDireccionChange?.(campo, direccion)
+            }}
             required={requerido}
             disabled={ocupado}
           />
@@ -365,12 +345,10 @@ export function PasajeroForm({
       )
     }
 
-    // ============================================
     // CAMPOS TRADICIONALES
-    // ============================================
-
     const esClave = campo === claveBusqueda
     const esTextarea = CAMPOS_TEXTAREA.includes(campo)
+    const Icono = ICONOS_INPUT[campo]
 
     return (
       <div
@@ -396,18 +374,25 @@ export function PasajeroForm({
             onChange={(event) => actualizarCampo(campo, event.target.value)}
           />
         ) : (
-          <Input
-            id={`pasajero-${campo}`}
-            name={campo}
-            type={obtenerTipoInput(campo)}
-            value={formData[campo] ?? ""}
-            placeholder={PLACEHOLDERS[campo]}
-            disabled={ocupado}
-            required={requerido}
-            aria-invalid={Boolean(error)}
-            autoComplete="off"
-            onChange={(event) => actualizarCampo(campo, event.target.value)}
-          />
+          <div className="relative">
+            <Icono
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id={`pasajero-${campo}`}
+              name={campo}
+              type={obtenerTipoInput(campo)}
+              value={formData[campo] ?? ""}
+              placeholder={PLACEHOLDERS[campo]}
+              disabled={ocupado}
+              required={requerido}
+              aria-invalid={Boolean(error)}
+              className="pl-11!"
+              autoComplete="off"
+              onChange={(event) => actualizarCampo(campo, event.target.value)}
+            />
+          </div>
         )}
 
         {esClave && (
@@ -421,14 +406,10 @@ export function PasajeroForm({
     )
   }
 
-  // ============================================
   // RENDER PRINCIPAL
-  // ============================================
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 px-16" noValidate>
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       {/* INFORMACIÓN PERSONAL */}
-
       {tieneCamposVisibles(CAMPOS_PERSONALES) && (
         <section className="rounded-xl border bg-card">
           <div className="flex items-center gap-3 border-b p-4">
@@ -452,7 +433,6 @@ export function PasajeroForm({
       )}
 
       {/* DIRECCIONES */}
-
       {tieneCamposVisibles(CAMPOS_DIRECCIONES) && (
         <section className="rounded-xl border bg-card">
           <div className="flex items-center gap-3 border-b p-4">
@@ -476,7 +456,6 @@ export function PasajeroForm({
       )}
 
       {/* PROGRAMACIÓN */}
-
       {tieneCamposVisibles(CAMPOS_PROGRAMACION) && (
         <section className="rounded-xl border bg-card">
           <div className="flex items-center gap-3 border-b p-4">
@@ -500,7 +479,6 @@ export function PasajeroForm({
       )}
 
       {/* INFORMACIÓN COMPLEMENTARIA */}
-
       {tieneCamposVisibles(CAMPOS_COMPLEMENTARIOS) && (
         <section className="rounded-xl border bg-card">
           <div className="flex items-center gap-3 border-b p-4">
@@ -524,7 +502,6 @@ export function PasajeroForm({
       )}
 
       {/* ERROR GENERAL */}
-
       {errorGeneral && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
           <p className="text-sm text-destructive">{errorGeneral}</p>
@@ -532,7 +509,6 @@ export function PasajeroForm({
       )}
 
       {/* ACCIONES */}
-
       <div className="flex items-center justify-end gap-3">
         <Button
           type="button"

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000"
 
-export async function GET(
+async function reenviar(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -18,7 +18,12 @@ export async function GET(
     const res = await fetch(
       `${FASTAPI_URL}/intranet/sistema/modelos-carga/${id}/formato`,
       {
-        headers: { Authorization: `Bearer ${token}` },
+        method: request.method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: request.method === "PATCH" ? await request.text() : undefined,
         cache: "no-store",
       }
     )
@@ -29,3 +34,6 @@ export async function GET(
     return NextResponse.json({ detail: "Error de conexión" }, { status: 502 })
   }
 }
+
+export const GET = reenviar
+export const PATCH = reenviar

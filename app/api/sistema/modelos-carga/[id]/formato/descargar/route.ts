@@ -37,7 +37,7 @@ export async function GET(
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition":
           res.headers.get("content-disposition") ??
-          `attachment; filename="formato_modelo_${id}.xlsx"`,
+          'attachment; filename="Plantilla_Modelo.xlsx"',
         "Cache-Control": "no-store",
       },
     })

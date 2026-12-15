@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
+import { createPortal } from "react-dom"
 
 import {
   MapPin,
@@ -28,6 +29,7 @@ import type {
 
 type Props = {
   label?: string
+  initialText?: string
   placeholder?: string
   value: DireccionGeorreferenciada | null
   onChange: (value: DireccionGeorreferenciada | null) => void
@@ -37,6 +39,7 @@ type Props = {
 
 export function AddressAutocomplete({
   label = "Dirección",
+  initialText = "",
   placeholder = "Buscar dirección...",
   value,
   onChange,
@@ -46,8 +49,11 @@ export function AddressAutocomplete({
   const inputId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const requestRef = useRef(0)
+  const anclaRef = useRef<HTMLDivElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
+  const [posicionLista, setPosicionLista] = useState<CSSProperties | null>(null)
 
-  const [text, setText] = useState(value?.direccion ?? "")
+  const [text, setText] = useState(value?.direccion ?? initialText)
 
   const [open, setOpen] = useState(false)
   const [resolviendo, setResolviendo] = useState(false)
@@ -56,6 +62,38 @@ export function AddressAutocomplete({
     text,
     open && !value && !disabled && !resolviendo
   )
+
+  const mostrarLista = open && puedeBuscar && !disabled
+
+  useEffect(() => {
+    if (!mostrarLista) return
+
+    function ubicarLista() {
+      const rect = anclaRef.current?.getBoundingClientRect()
+      if (!rect) return
+
+      const alto = window.innerHeight
+      const arriba = Math.max(0, rect.top - 8)
+      const abajo = Math.max(0, alto - rect.bottom - 8)
+      const abrirArriba = abajo < 256 && arriba > abajo
+      setPosicionLista({
+        left: rect.left,
+        width: rect.width,
+        top: abrirArriba ? undefined : rect.bottom + 4,
+        bottom: abrirArriba ? alto - rect.top + 4 : undefined,
+        maxHeight: Math.min(256, abrirArriba ? arriba : abajo),
+        visibility: rect.bottom <= 0 || rect.top >= alto ? "hidden" : "visible",
+      })
+    }
+
+    ubicarLista()
+    window.addEventListener("resize", ubicarLista)
+    window.addEventListener("scroll", ubicarLista, true)
+    return () => {
+      window.removeEventListener("resize", ubicarLista)
+      window.removeEventListener("scroll", ubicarLista, true)
+    }
+  }, [mostrarLista])
 
   useEffect(() => {
     if (value) {
@@ -68,7 +106,8 @@ export function AddressAutocomplete({
     function handleOutside(event: PointerEvent) {
       if (
         event.target instanceof Node &&
-        !containerRef.current?.contains(event.target)
+        !containerRef.current?.contains(event.target) &&
+        !listaRef.current?.contains(event.target)
       ) {
         setOpen(false)
       }
@@ -150,7 +189,7 @@ export function AddressAutocomplete({
         {required && <span className="ml-1 text-destructive">*</span>}
       </Label>
 
-      <div className="relative">
+      <div ref={anclaRef} className="relative">
         <MapPin
           size={18}
           className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
@@ -203,50 +242,57 @@ export function AddressAutocomplete({
         </div>
       </div>
 
-      {open && puedeBuscar && !disabled && (
-        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md">
-          {isLoading ? (
-            <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-              <SpinnerGap size={16} className="animate-spin" />
-              Buscando direcciones...
-            </div>
-          ) : error ? (
-            <div className="flex items-center gap-2 p-3 text-sm text-destructive">
-              <WarningCircle size={18} />
+      {mostrarLista &&
+        posicionLista &&
+        createPortal(
+          <div
+            ref={listaRef}
+            style={posicionLista}
+            className="fixed z-50 overflow-y-auto overscroll-contain rounded-md border bg-popover text-popover-foreground shadow-md"
+          >
+            {isLoading ? (
+              <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
+                <SpinnerGap size={16} className="animate-spin" />
+                Buscando direcciones...
+              </div>
+            ) : error ? (
+              <div className="flex items-center gap-2 p-3 text-sm text-destructive">
+                <WarningCircle size={18} />
 
-              {error instanceof Error
-                ? error.message
-                : "Error consultando direcciones"}
-            </div>
-          ) : suggestions.length === 0 ? (
-            <div className="p-3 text-sm text-muted-foreground">
-              No se encontraron direcciones.
-            </div>
-          ) : (
-            <div className="max-h-64 overflow-y-auto">
-              {suggestions.map((suggestion, index) => (
-                <button
-                  key={`${
-                    suggestion.placeID ??
-                    suggestion.customAddressID ??
-                    "address"
-                  }-${index}`}
-                  type="button"
-                  onClick={() => handleSelect(suggestion)}
-                  className="flex w-full items-start gap-3 border-b p-3 text-left text-sm transition-colors last:border-b-0 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                >
-                  <MapPin
-                    size={18}
-                    className="mt-0.5 shrink-0 text-muted-foreground"
-                  />
+                {error instanceof Error
+                  ? error.message
+                  : "Error consultando direcciones"}
+              </div>
+            ) : suggestions.length === 0 ? (
+              <div className="p-3 text-sm text-muted-foreground">
+                No se encontraron direcciones.
+              </div>
+            ) : (
+              <div>
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    key={`${
+                      suggestion.placeID ??
+                      suggestion.customAddressID ??
+                      "address"
+                    }-${index}`}
+                    type="button"
+                    onClick={() => handleSelect(suggestion)}
+                    className="flex w-full items-start gap-3 border-b p-3 text-left text-sm transition-colors last:border-b-0 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  >
+                    <MapPin
+                      size={18}
+                      className="mt-0.5 shrink-0 text-muted-foreground"
+                    />
 
-                  <span>{suggestion.address}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                    <span>{suggestion.address}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
 
       {value ? (
         <div className="flex items-center gap-1.5 text-xs text-emerald-600">

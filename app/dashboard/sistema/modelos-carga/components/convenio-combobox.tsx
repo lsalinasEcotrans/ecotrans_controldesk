@@ -1,16 +1,15 @@
 "use client"
 
-import * as React from "react"
-import { CaretUpDown, Check, MagnifyingGlass } from "@phosphor-icons/react"
-
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from "@/components/ui/combobox"
 import { useConvenios, type Convenio } from "../hooks/use-catalogos"
 
 type Props = {
@@ -26,91 +25,46 @@ export default function ConvenioCombobox({
   placeholder = "Seleccionar convenio…",
   disabled,
 }: Props) {
-  const [open, setOpen] = React.useState(false)
-  const [q, setQ] = React.useState("")
   const { convenios, isLoading } = useConvenios()
-
-  const filtrados = React.useMemo(() => {
-    const query = q.toLowerCase().trim()
-    if (!query) return convenios
-    return convenios.filter(
-      (c) =>
-        c.displayName.toLowerCase().includes(query) ||
-        c.accountCode.toLowerCase().includes(query)
-    )
-  }, [convenios, q])
+  const etiqueta = (item: Convenio) =>
+    `${item.accountCode} — ${item.displayName}`
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            className="w-full justify-between font-normal"
-            disabled={disabled}
-          />
-        }
+    <Combobox
+      items={convenios}
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      itemToStringLabel={etiqueta}
+      isItemEqualToValue={(item, selected) =>
+        item.accountCode === selected.accountCode
+      }
+    >
+      <ComboboxTrigger
+        render={<Button variant="outline" />}
+        className="h-10.5 w-full min-w-0 justify-between rounded-full bg-transparent px-4 font-normal"
       >
-        {value ? (
-          <span className="truncate">
-            {value.accountCode} — {value.displayName}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">{placeholder}</span>
-        )}
-        <CaretUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
-        align="start"
-      >
-        <div className="flex items-center gap-2 border-b px-3 py-2">
-          <MagnifyingGlass className="size-4 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por nombre o código…"
-            className="h-7 border-0 bg-transparent p-0 focus-visible:ring-0"
-          />
-        </div>
-        <div className="max-h-64 overflow-auto p-1">
-          {isLoading ? (
-            <div className="p-3 text-sm text-muted-foreground">Cargando…</div>
-          ) : filtrados.length === 0 ? (
-            <div className="p-3 text-sm text-muted-foreground">
-              Sin resultados
-            </div>
-          ) : (
-            filtrados.map((c) => {
-              const selected = value?.accountCode === c.accountCode
-              return (
-                <button
-                  key={`${c.id}-${c.accountCode}`}
-                  type="button"
-                  onClick={() => {
-                    onChange(c)
-                    setOpen(false)
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent",
-                    selected && "bg-accent"
-                  )}
-                >
-                  <Check
-                    className={cn(
-                      "size-4 shrink-0",
-                      selected ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  <span className="truncate">
-                    {c.accountCode} — {c.displayName}
-                  </span>
-                </button>
-              )
-            })
+        <span className={value ? "truncate" : "truncate text-muted-foreground"}>
+          {value ? etiqueta(value) : placeholder}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent className="min-w-0">
+        <ComboboxInput
+          showTrigger={false}
+          aria-label="Buscar convenio"
+          placeholder="Buscar por nombre o código…"
+        />
+        <ComboboxEmpty>
+          {isLoading ? "Cargando…" : "Sin resultados"}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {(item: Convenio) => (
+            <ComboboxItem key={`${item.id}-${item.accountCode}`} value={item}>
+              <span className="truncate">{etiqueta(item)}</span>
+            </ComboboxItem>
           )}
-        </div>
-      </PopoverContent>
-    </Popover>
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }

@@ -2,6 +2,7 @@
 "use client"
 
 import * as React from "react"
+import { cerrarSesion } from "@/lib/cerrar-sesion"
 
 export type User = {
   id: number
@@ -37,13 +38,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       })
 
       if (response.status === 401) {
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {})
         setUser(null)
+        await cerrarSesion()
         if (
           typeof window !== "undefined" &&
           !window.location.pathname.startsWith("/login")
         ) {
-          window.location.href = "/login"
+          window.location.replace("/login")
         }
         return
       }

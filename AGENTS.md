@@ -362,6 +362,10 @@ Si tiene permiso, renderizar normalmente.
 
 - CRUD (TI) en sistema/modelos-carga. Ejecución (operador) en operaciones/carga-masiva.
 
+- Pasajeros persistentes en `/dashboard/cargas/gestion-cargas/{modeloId}/pasajeros`. El recurso `cargas.gestion-cargas` exige `VER` para listar y consultar, y `EJECUTAR` para crear, editar o desactivar. El proxy individual `/api/cargas/modelos/{modeloId}/pasajeros/{pasajeroId}` usa GET, PUT, PATCH y DELETE. PATCH recibe `{ activo: boolean }` para cambiar el estado. La baja lógica conserva la fila con `activo = 0`.
+
+- La carga de pasajeros por Excel usa los campos del formulario manual. La vista previa `/api/cargas/modelos/{modeloId}/pasajeros/importacion/vista-previa` consulta columnas y detecta duplicados. La revisión de direcciones reutiliza el autocompletado de Ghost y el guardado usa el alta individual. Los duplicados quedan para revisión explícita.
+
 ### Reportería de correos
 
 - Buzones fijos: rtxchile@, angloamerican@, hualpen@.
@@ -525,3 +529,15 @@ app/
 - Usuario: Luis Salinas (lsalinas), superusuario local en Autocab.
 
 - Si algo no está claro, preguntar antes de asumir.
+
+- Los modelos persistentes requieren `convenio_account_code`. La nómina y sus duplicados se resuelven por ese código desde el modelo de la URL. `CONF_PASAJEROS.modelo_carga_id` se conserva como referencia de alta. `campos._sentido_direcciones` guarda `directo` o `invertido` por modelo para preparar servicios.
+
+- La obligatoriedad de las columnas de una versión Excel en BORRADOR se edita mediante `PATCH /formato` del modelo, con `version` y `requeridos` por campo. Exige `EJECUTAR`, audita los cambios y conserva las versiones publicadas como solo lectura.
+
+- Preparar servicios usa `POST /intranet/cargas/modelos/{modelo_id}/servicios/vista-previa` para leer el Excel publicado y `POST /intranet/cargas/modelos/{modelo_id}/servicios/revalidar` para verificar correcciones de la planilla, con permiso `cargas.gestion-cargas:EJECUTAR`. Son operaciones sin escrituras. El proxy Next replica los sufijos bajo `/api/cargas/modelos/{modeloId}/servicios`. La migración propuesta del histórico queda en `migrations/crear_historico_cargas_servicios.sql`.
+
+- `POST /intranet/cargas/modelos/{modelo_id}/servicios/guardar` exige `EJECUTAR`, revalida las filas, agrupa conservando el orden del Excel y registra el histórico local con auditoría. `GET /intranet/cargas/modelos/{modelo_id}/servicios/{carga_id}` exige `VER` y devuelve el resumen guardado. Los proxies Next usan los mismos sufijos. El detalle contiene el recorrido preparado, pendiente de la conversión al contrato final de Autocab.
+
+- El historial de cargas pendientes se consulta con `GET /intranet/cargas/modelos/{modelo_id}/servicios/pendientes` (proxy `/api/cargas/modelos/{modeloId}/servicios/pendientes`) y permiso `cargas.gestion-cargas:VER`. Desde el menú del modelo se puede reabrir el resumen de cargas pendientes o parciales con servicios en estado `PENDIENTE` sin reserva en Autocab.
+
+- En ControlDesk, `POST /api/auth/logout` expira las cookies de sesión. `GET /api/auth/logout` comprueba en una petición nueva si siguen llegando y devuelve solo `cookiesBorradas`. El cliente navega a `/login` tras confirmar el borrado.

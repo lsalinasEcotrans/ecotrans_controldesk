@@ -2,6 +2,7 @@
 import * as React from "react"
 import {
   PencilSimple,
+  Copy,
   Power,
   Eye,
   FilePlus,
@@ -41,11 +42,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
+import { useUser } from "@/components/user-provider"
 import { Button } from "@/components/ui/button"
 import { notify } from "@/lib/toast"
 import {
   cambiarActivo,
   consultarFormatos,
+  editarRequeridosFormato,
   publicarFormato,
   descargarFormato,
 } from "../services/modelos-carga-api"
@@ -58,8 +62,21 @@ type Props = {
   isLoading: boolean
   onVer: (m: ModeloCarga) => void
   onEditar: (m: ModeloCarga) => void
+  onClonar?: (m: ModeloCarga) => void
   onMutate: () => void
 }
+const etiquetasFormato: Record<string, string> = {
+  texto: "Texto",
+  numerico: "Numérico",
+  numero: "Número",
+  fecha: "Fecha",
+  hora: "Hora",
+  rut: "RUT chileno",
+  exacto: "Igual a un valor fijo",
+  nomina: "Igual al valor de la nómina",
+  ninguna: "Sin validación adicional",
+}
+
 type AccionPendiente =
   | { tipo: "activo"; modelo: ModeloCarga }
   | { tipo: "publicar"; modelo: ModeloCarga; version: number }
@@ -68,18 +85,55 @@ export default function ModelosCargaTable({
   isLoading,
   onVer,
   onEditar,
+  onClonar,
   onMutate,
 }: Props) {
+  const { hasPermiso } = useUser()
+  const puedeEditarFormato = hasPermiso("sistema.modelos-carga", "EJECUTAR")
+  const [requeridos, setRequeridos] = React.useState<Record<
+    string,
+    boolean
+  > | null>(null)
+  const [guardandoFormato, setGuardandoFormato] = React.useState(false)
   const [pendiente, setPendiente] = React.useState<AccionPendiente | null>(null)
   const [procesando, setProcesando] = React.useState(false)
   const [descargandoId, setDescargandoId] = React.useState<number | null>(null)
   const [modeloVersiones, setModeloVersiones] =
     React.useState<ModeloCarga | null>(null)
+  const [vistaFormato, setVistaFormato] = React.useState<FormatoCarga | null>(
+    null
+  )
   const [formatos, setFormatos] = React.useState<FormatoCarga[]>([])
   const [cargandoVersiones, setCargandoVersiones] = React.useState(false)
   const [errorVersiones, setErrorVersiones] = React.useState<string | null>(
     null
   )
+  async function guardarRequeridos() {
+    if (!vistaFormato || !requeridos || !puedeEditarFormato || guardandoFormato)
+      return
+    setGuardandoFormato(true)
+    try {
+      const { configuracion } = await editarRequeridosFormato(
+        vistaFormato.modelo_id,
+        vistaFormato.version,
+        requeridos
+      )
+      const actualizado = { ...vistaFormato, configuracion }
+      setFormatos((actual) =>
+        actual.map((f) => (f.id === actualizado.id ? actualizado : f))
+      )
+      setVistaFormato(actualizado)
+      setRequeridos(null)
+      notify.success("Versión actualizada")
+    } catch (error) {
+      notify.error(
+        error instanceof Error ? error.message : "No se pudo editar la versión"
+      )
+    } finally {
+      setGuardandoFormato(false)
+    }
+  }
+
   const cargarVersiones = React.useCallback(async (modeloId: number) => {
     setCargandoVersiones(true)
     setErrorVersiones(null)
@@ -96,6 +150,7 @@ export default function ModelosCargaTable({
     }
   }, [])
   const abrirVersiones = async (modelo: ModeloCarga) => {
+    setVistaFormato(null)
     setModeloVersiones(modelo)
     setFormatos([])
     await cargarVersiones(modelo.id)
@@ -250,6 +305,12 @@ export default function ModelosCargaTable({
                     <PencilSimple />
                     Editar
                   </ContextMenuItem>
+                  {onClonar && (
+                    <ContextMenuItem onClick={() => onClonar(m)}>
+                      <Copy />
+                      Clonar modelo
+                    </ContextMenuItem>
+                  )}
                   <ContextMenuItem
                     onClick={() =>
                       setPendiente({
@@ -324,7 +385,9 @@ export default function ModelosCargaTable({
       <Dialog
         open={modeloVersiones !== null}
         onOpenChange={(open) => {
-          if (!open && !procesando) {
+          if (!open && !procesando && !guardandoFormato) {
+            setRequeridos(null)
+            setVistaFormato(null)
             setModeloVersiones(null)
             setFormatos([])
             setErrorVersiones(null)
@@ -336,107 +399,244 @@ export default function ModelosCargaTable({
             <DialogTitle>Versiones de formato Excel</DialogTitle>
             <DialogDescription>{modeloVersiones?.nombre}</DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              Historial de formatos generados y publicados.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={cargandoVersiones}
-              onClick={() => {
-                if (modeloVersiones) {
-                  void cargarVersiones(modeloVersiones.id)
-                }
-              }}
+          {vistaFormato ? (
+            <section
+              className="min-w-0 space-y-3"
+              aria-label={`Vista previa de la versión ${vistaFormato.version}`}
             >
-              Actualizar
-            </Button>
-          </div>
-          <div className="max-h-105 overflow-auto rounded-md border">
-            {cargandoVersiones ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">
-                Cargando versiones…
-              </p>
-            ) : errorVersiones ? (
-              <p className="p-6 text-center text-sm text-destructive">
-                {errorVersiones}
-              </p>
-            ) : formatos.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">
-                Este modelo todavía no tiene formatos generados.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Versión</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Creado</TableHead>
-                    <TableHead className="text-right">Acción</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {formatos.map((formato) => {
-                    const ultimaPublicada = formatos
-                      .filter((f) => f.estado === "PUBLICADO")
-                      .reduce((max, f) => Math.max(max, f.version), 0)
-                    const puedePublicar =
-                      formato.estado === "BORRADOR" &&
-                      formato.version > ultimaPublicada
-                    return (
-                      <TableRow key={formato.id}>
-                        <TableCell className="font-medium">
-                          v{formato.version}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              formato.estado === "PUBLICADO"
-                                ? "default"
-                                : "secondary"
-                            }
-                          >
-                            {formato.estado}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {new Date(formato.created_at).toLocaleString("es-CL")}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {puedePublicar ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={procesando}
-                              onClick={() => {
-                                if (!modeloVersiones) return
-                                setPendiente({
-                                  tipo: "publicar",
-                                  modelo: modeloVersiones,
-                                  version: formato.version,
-                                })
-                              }}
-                            >
-                              Publicar
-                            </Button>
-                          ) : formato.estado === "PUBLICADO" ? (
-                            <span className="text-xs text-muted-foreground">
-                              Publicada
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Versión anterior
-                            </span>
-                          )}
-                        </TableCell>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold">
+                    Vista previa · v{vistaFormato.version}
+                  </p>
+                  <Badge variant="secondary">{vistaFormato.estado}</Badge>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={guardandoFormato}
+                  onClick={() => {
+                    setRequeridos(null)
+                    setVistaFormato(null)
+                  }}
+                >
+                  Volver a versiones
+                </Button>
+              </div>
+              {vistaFormato.configuracion?.columnas?.length ? (
+                <div className="max-h-105 overflow-auto rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Orden</TableHead>
+                        <TableHead>Encabezado Excel</TableHead>
+                        <TableHead>Tipo o validación</TableHead>
+                        <TableHead>Requerido</TableHead>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            )}
-          </div>
+                    </TableHeader>
+                    <TableBody>
+                      {vistaFormato.configuracion.columnas.map(
+                        (columna, indice) => (
+                          <TableRow key={columna.campo}>
+                            <TableCell>{indice + 1}</TableCell>
+                            <TableCell className="whitespace-normal">
+                              {columna.titulo}
+                            </TableCell>
+                            <TableCell className="whitespace-normal">
+                              {etiquetasFormato[
+                                columna.tipo_libre ?? columna.validacion
+                              ] ?? "Sin validación adicional"}
+                              {columna.validacion === "exacto" &&
+                              columna.valor_exacto
+                                ? ` · ${columna.valor_exacto}`
+                                : ""}
+                            </TableCell>
+                            <TableCell>
+                              {requeridos ? (
+                                <Checkbox
+                                  aria-label={`Obligatorio: ${columna.titulo}`}
+                                  checked={
+                                    requeridos[columna.campo] ??
+                                    columna.requerido
+                                  }
+                                  disabled={guardandoFormato}
+                                  onCheckedChange={(valor) =>
+                                    setRequeridos((actual) => ({
+                                      ...actual,
+                                      [columna.campo]: valor === true,
+                                    }))
+                                  }
+                                />
+                              ) : columna.requerido ? (
+                                "Sí"
+                              ) : (
+                                "No"
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <p className="rounded-md border p-4 text-sm text-muted-foreground">
+                  Esta versión no tiene columnas disponibles para previsualizar.
+                </p>
+              )}
+              {puedeEditarFormato &&
+                vistaFormato.estado === "BORRADOR" &&
+                Boolean(vistaFormato.configuracion?.columnas.length) && (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {requeridos ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={guardandoFormato}
+                          onClick={() => setRequeridos(null)}
+                        >
+                          Cancelar edición
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={
+                            guardandoFormato || !Object.keys(requeridos).length
+                          }
+                          onClick={guardarRequeridos}
+                        >
+                          {guardandoFormato ? "Guardando…" : "Guardar cambios"}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRequeridos({})}
+                      >
+                        <PencilSimple /> Editar obligatorios
+                      </Button>
+                    )}
+                  </div>
+                )}
+            </section>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  Historial de formatos generados y publicados.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={cargandoVersiones}
+                  onClick={() => {
+                    if (modeloVersiones) {
+                      void cargarVersiones(modeloVersiones.id)
+                    }
+                  }}
+                >
+                  Actualizar
+                </Button>
+              </div>
+              <div className="max-h-105 overflow-auto rounded-md border">
+                {cargandoVersiones ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Cargando versiones…
+                  </p>
+                ) : errorVersiones ? (
+                  <p className="p-6 text-center text-sm text-destructive">
+                    {errorVersiones}
+                  </p>
+                ) : formatos.length === 0 ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Este modelo todavía no tiene formatos generados.
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Versión</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>Creado</TableHead>
+                        <TableHead className="text-right">Acción</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {formatos.map((formato) => {
+                        const ultimaPublicada = formatos
+                          .filter((f) => f.estado === "PUBLICADO")
+                          .reduce((max, f) => Math.max(max, f.version), 0)
+                        const puedePublicar =
+                          formato.estado === "BORRADOR" &&
+                          formato.version > ultimaPublicada
+                        return (
+                          <TableRow key={formato.id}>
+                            <TableCell className="font-medium">
+                              v{formato.version}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  formato.estado === "PUBLICADO"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                              >
+                                {formato.estado}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {new Date(formato.created_at).toLocaleString(
+                                "es-CL"
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setVistaFormato(formato)}
+                                >
+                                  <Eye aria-hidden="true" />
+                                  Ver
+                                </Button>
+                                {puedePublicar ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={procesando}
+                                    onClick={() => {
+                                      if (!modeloVersiones) return
+                                      setPendiente({
+                                        tipo: "publicar",
+                                        modelo: modeloVersiones,
+                                        version: formato.version,
+                                      })
+                                    }}
+                                  >
+                                    Publicar
+                                  </Button>
+                                ) : formato.estado === "PUBLICADO" ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    Publicada
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    Versión anterior
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

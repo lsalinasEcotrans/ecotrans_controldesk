@@ -15,9 +15,20 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { notify } from "@/lib/toast"
 
-type Regla = "ninguna" | "texto" | "numerico" | "rut" | "exacto"
+type TipoLibre = "texto" | "hora" | "fecha" | "numero"
+
+type Regla =
+  | "ninguna"
+  | "texto"
+  | "numerico"
+  | "rut"
+  | "exacto"
+  | "nomina"
+  | "fecha"
+  | "hora"
 type CampoModelo = {
   origen?: string
+  clave_busqueda?: boolean
   visible?: boolean
   requerido?: boolean
 }
@@ -28,6 +39,7 @@ type ModeloDetalle = {
   campos: Record<string, CampoModelo>
 }
 type Columna = {
+  tipo_libre?: TipoLibre
   campo: string
   titulo: string
   seleccionada: boolean
@@ -66,19 +78,23 @@ const titulos: Record<string, string> = {
 function crearColumnas(modelo: ModeloDetalle): Columna[] {
   return Object.entries(modelo.campos)
     .filter(
-      ([, opciones]) =>
+      ([campo, opciones]) =>
         opciones &&
         opciones.visible === true &&
-        (modelo.tipo === "persistente" || opciones.origen === "excel")
+        (modelo.tipo === "persistente" || opciones.origen === "excel") &&
+        (!["origen", "destino"].includes(campo) || opciones.origen === "excel")
     )
     .map(([campo, opciones]) => ({
       campo,
       titulo: titulos[campo] ?? campo.replaceAll("_", " "),
-      seleccionada: modelo.tipo === "directo",
+      seleccionada:
+        opciones.origen === "excel" || opciones.clave_busqueda === true,
       validacion: "ninguna" as Regla,
       valor_exacto: "",
-      bloqueada: modelo.tipo === "directo",
-      requerido: opciones.requerido === true,
+      bloqueada:
+        opciones.origen === "excel" || opciones.clave_busqueda === true,
+      requerido:
+        opciones.requerido === true || opciones.clave_busqueda === true,
     }))
 }
 
@@ -203,6 +219,7 @@ export function FormatoConfiguradorDialog({
             columnas: seleccionadas.map((c) => ({
               campo: c.campo,
               titulo: c.titulo.trim(),
+              tipo_libre: c.tipo_libre,
               validacion: c.validacion,
               valor_exacto:
                 c.validacion === "exacto" ? c.valor_exacto.trim() : null,
@@ -264,6 +281,29 @@ export function FormatoConfiguradorDialog({
                   <p className="text-xs text-muted-foreground">
                     Marca los campos que quieres incorporar al Excel.
                   </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={guardando}
+                    onClick={() =>
+                      setColumnas((actual) => [
+                        ...actual,
+                        {
+                          campo: `libre_${actual.length + 1}`,
+                          titulo: "",
+                          tipo_libre: "texto",
+                          seleccionada: true,
+                          validacion: "ninguna",
+                          valor_exacto: "",
+                          bloqueada: false,
+                          requerido: false,
+                        },
+                      ])
+                    }
+                  >
+                    Añadir campo libre
+                  </Button>
                   <div className="space-y-1 rounded-lg border p-2">
                     {columnas.map((columna) => (
                       <label
@@ -278,7 +318,9 @@ export function FormatoConfiguradorDialog({
                           }
                         />
                         <span className="text-sm">
-                          {titulos[columna.campo] ?? columna.campo}
+                          {columna.tipo_libre
+                            ? columna.titulo || "Campo libre"
+                            : (titulos[columna.campo] ?? columna.campo)}
                         </span>
                         {columna.bloqueada && (
                           <span className="ml-auto text-xs text-muted-foreground">
@@ -311,7 +353,9 @@ export function FormatoConfiguradorDialog({
                               {indice + 1}
                             </span>
                             <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                              {columna.campo}
+                              {columna.tipo_libre
+                                ? columna.titulo || "Campo libre"
+                                : columna.campo}
                             </span>
                             <Button
                               type="button"
@@ -348,29 +392,64 @@ export function FormatoConfiguradorDialog({
                               }
                             />
                           </div>
-                          <div className="space-y-1">
-                            <Label htmlFor={`validacion-${columna.campo}`}>
-                              Validación
-                            </Label>
-                            <select
-                              id={`validacion-${columna.campo}`}
-                              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                              value={columna.validacion}
-                              onChange={(e) =>
-                                actualizar(columna.campo, {
-                                  validacion: e.target.value as Regla,
-                                })
-                              }
-                            >
-                              <option value="ninguna">
-                                Sin validación adicional
-                              </option>
-                              <option value="texto">Texto</option>
-                              <option value="numerico">Numérico</option>
-                              <option value="rut">RUT chileno</option>
-                              <option value="exacto">Valor exacto</option>
-                            </select>
-                          </div>
+                          {columna.tipo_libre ? (
+                            <div className="space-y-1">
+                              <Label htmlFor={`tipo-${columna.campo}`}>
+                                Tipo de dato
+                              </Label>
+                              <select
+                                id={`tipo-${columna.campo}`}
+                                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                                value={columna.tipo_libre}
+                                onChange={(e) =>
+                                  actualizar(columna.campo, {
+                                    tipo_libre: e.target.value as TipoLibre,
+                                  })
+                                }
+                              >
+                                <option value="texto">Texto</option>
+                                <option value="hora">Hora</option>
+                                <option value="fecha">Fecha</option>
+                                <option value="numero">Número</option>
+                              </select>
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <Label htmlFor={`validacion-${columna.campo}`}>
+                                Validación
+                              </Label>
+                              <select
+                                id={`validacion-${columna.campo}`}
+                                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                                value={columna.validacion}
+                                onChange={(e) =>
+                                  actualizar(columna.campo, {
+                                    validacion: e.target.value as Regla,
+                                  })
+                                }
+                              >
+                                <option value="ninguna">
+                                  Sin validación adicional
+                                </option>
+                                <option value="texto">Texto</option>
+                                <option value="numerico">Numérico</option>
+                                <option value="rut">RUT chileno</option>
+                                <option value="fecha">Fecha</option>
+                                <option value="hora">Hora</option>
+                                {modelo.tipo === "persistente" &&
+                                  !["origen", "destino"].includes(
+                                    columna.campo
+                                  ) && (
+                                    <option value="nomina">
+                                      Igual al valor de la nómina
+                                    </option>
+                                  )}
+                                <option value="exacto">
+                                  Igual a un valor fijo
+                                </option>
+                              </select>
+                            </div>
+                          )}
                           {columna.validacion === "exacto" && (
                             <Input
                               aria-label={`Valor exacto para ${columna.campo}`}

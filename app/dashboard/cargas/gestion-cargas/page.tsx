@@ -4,6 +4,7 @@ import {
   Table,
   WarningCircle,
   Play,
+  ClockCounterClockwise,
   Users,
   DownloadSimple,
   Info,
@@ -31,9 +32,14 @@ import {
 } from "@/components/ui/context-menu"
 
 import { useUser } from "@/components/user-provider"
+import { useState } from "react"
+import { notify } from "@/lib/toast"
+import { descargarFormato } from "../../sistema/modelos-carga/services/modelos-carga-api"
 import { useRouter } from "next/navigation"
 
 import { useModelosCarga } from "../../sistema/modelos-carga/hooks/use-modelos-carga"
+
+import { useCargasPendientes } from "./hooks/use-cargas-pendientes"
 
 type Modelo = ReturnType<typeof useModelosCarga>["modelos"][number]
 
@@ -49,6 +55,14 @@ export default function GestionCargaPage() {
   const { modelos, isLoading, error } = useModelosCarga()
 
   const router = useRouter()
+  const [descargandoId, setDescargandoId] = useState<number | null>(null)
+
+  const [modeloMenuId, setModeloMenuId] = useState<number | null>(null)
+  const {
+    data: cargasPendientes,
+    error: errorPendientes,
+    isValidating,
+  } = useCargasPendientes(modeloMenuId === null ? null : String(modeloMenuId))
 
   const estado = error
     ? error.message || "No se pudieron cargar los modelos."
@@ -59,9 +73,9 @@ export default function GestionCargaPage() {
   // ============================================
 
   const crearServicios = (modelo: Modelo) => {
-    if (!puedeEjecutar) return
-    console.log("Crear servicios:", modelo)
-    // TODO: conectar con el flujo de creación de servicios.
+    if (!puedeEjecutar || !modelo.activo || !modelo.tiene_formato_publicado)
+      return
+    router.push(`/dashboard/cargas/gestion-cargas/${modelo.id}/servicios`)
   }
 
   const gestionarPasajeros = (modelo: Modelo) => {
@@ -70,16 +84,30 @@ export default function GestionCargaPage() {
     router.push(`/dashboard/cargas/gestion-cargas/${modelo.id}/pasajeros`)
   }
 
-  const descargarFormato = (modelo: Modelo) => {
-    if (!puedeEjecutar) return
-    console.log("Descargar formato:", modelo)
-    // TODO: conectar con la descarga del Excel publicado.
+  async function descargarExcel(modelo: Modelo) {
+    if (
+      !puedeEjecutar ||
+      !modelo.tiene_formato_publicado ||
+      descargandoId !== null
+    )
+      return
+    setDescargandoId(modelo.id)
+    try {
+      await descargarFormato(modelo.id)
+    } catch (error) {
+      notify.error(
+        error instanceof Error
+          ? error.message
+          : "No se pudo descargar el formato Excel"
+      )
+    } finally {
+      setDescargandoId(null)
+    }
   }
 
   // ============================================
   // ESTADO DE CARGA
   // ============================================
-
   if (isLoading) {
     return (
       <div className="space-y-6 p-6">
@@ -91,7 +119,6 @@ export default function GestionCargaPage() {
   // ============================================
   // RENDER PRINCIPAL
   // ============================================
-
   return (
     <div className="space-y-6 p-6">
       {/* ENCABEZADO */}
@@ -150,7 +177,14 @@ export default function GestionCargaPage() {
             ) : (
               /* LISTADO DE MODELOS */
               modelos.map((modelo) => (
-                <ContextMenu key={modelo.id}>
+                <ContextMenu
+                  key={modelo.id}
+                  onOpenChange={(open) => {
+                    setModeloMenuId((actual) =>
+                      open ? modelo.id : actual === modelo.id ? null : actual
+                    )
+                  }}
+                >
                   <ContextMenuTrigger
                     render={
                       <TableRow className="h-14 cursor-context-menu border-t hover:bg-muted/40 [&>td]:px-4" />
@@ -200,11 +234,39 @@ export default function GestionCargaPage() {
 
                     {/* CREAR SERVICIOS */}
                     <ContextMenuItem
-                      disabled={!modelo.activo || !puedeEjecutar}
+                      disabled={
+                        !modelo.activo ||
+                        !puedeEjecutar ||
+                        !modelo.tiene_formato_publicado
+                      }
                       onClick={() => crearServicios(modelo)}
                     >
                       <Play />
                       Crear servicios
+                    </ContextMenuItem>
+
+                    <ContextMenuItem
+                      disabled={
+                        modeloMenuId !== modelo.id ||
+                        isValidating ||
+                        Boolean(errorPendientes) ||
+                        !cargasPendientes?.length
+                      }
+                      onClick={() =>
+                        router.push(
+                          `/dashboard/cargas/gestion-cargas/${modelo.id}/servicios/pendientes`
+                        )
+                      }
+                    >
+                      <ClockCounterClockwise />
+                      {modeloMenuId === modelo.id && isValidating
+                        ? "Consultando cargas pendientes…"
+                        : modeloMenuId === modelo.id && errorPendientes
+                          ? "No se pudieron consultar las cargas"
+                          : cargasPendientes?.length &&
+                              modeloMenuId === modelo.id
+                            ? "Cargas pendientes"
+                            : "Sin cargas pendientes"}
                     </ContextMenuItem>
 
                     {/* GESTIONAR PASAJEROS */}
@@ -218,16 +280,26 @@ export default function GestionCargaPage() {
                       </ContextMenuItem>
                     )}
 
-                    <ContextMenuSeparator />
-
                     {/* DESCARGAR FORMATO */}
-                    <ContextMenuItem
-                      disabled={!puedeEjecutar}
-                      onClick={() => descargarFormato(modelo)}
-                    >
-                      <DownloadSimple />
-                      Descargar formato Excel
-                    </ContextMenuItem>
+                    {puedeEjecutar && (
+                      <>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                          disabled={
+                            !modelo.tiene_formato_publicado ||
+                            descargandoId !== null
+                          }
+                          onClick={() => descargarExcel(modelo)}
+                        >
+                          <DownloadSimple />
+                          {!modelo.tiene_formato_publicado
+                            ? "Sin formato Excel publicado"
+                            : descargandoId === modelo.id
+                              ? "Descargando Excel…"
+                              : "Descargar formato Excel"}
+                        </ContextMenuItem>
+                      </>
+                    )}
                   </ContextMenuContent>
                 </ContextMenu>
               ))

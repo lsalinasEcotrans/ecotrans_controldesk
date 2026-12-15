@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { useSWRConfig } from "swr"
 import { Plus } from "@phosphor-icons/react"
 
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import ModelosCargaFilters from "./components/modelos-carga-filters"
 
 export default function ModelosCargaPage() {
   const router = useRouter()
+  const { mutate: actualizarCache } = useSWRConfig()
   const { hasPermiso } = useUser()
 
   const [q, setQ] = React.useState("")
@@ -25,6 +27,11 @@ export default function ModelosCargaPage() {
   })
 
   const puedeCrear = hasPermiso("sistema.modelos-carga", "EJECUTAR")
+
+  async function abrirModelo(id: number, nombre: string, editar = false) {
+    await actualizarCache(["nombre-modelo-carga", id], nombre, { revalidate: false })
+    router.push(`/dashboard/sistema/modelos-carga/${id}${editar ? "/editar" : ""}`)
+  }
 
   return (
     <div className="space-y-6 p-6">
@@ -60,10 +67,11 @@ export default function ModelosCargaPage() {
       <ModelosCargaTable
         modelos={modelos}
         isLoading={isLoading}
-        onVer={(m) => router.push(`/dashboard/sistema/modelos-carga/${m.id}`)}
-        onEditar={(m) =>
-          router.push(`/dashboard/sistema/modelos-carga/${m.id}/editar`)
-        }
+        onVer={(m) => abrirModelo(m.id, m.nombre)}
+        onEditar={(m) => abrirModelo(m.id, m.nombre, true)}
+        onClonar={puedeCrear
+          ? (m) => router.push(`/dashboard/sistema/modelos-carga/${m.id}/clonar`)
+          : undefined}
         onMutate={() => mutate()}
       />
     </div>

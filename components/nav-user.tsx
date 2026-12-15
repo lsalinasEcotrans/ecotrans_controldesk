@@ -3,6 +3,8 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { cerrarSesion } from "@/lib/cerrar-sesion"
+import { notify } from "@/lib/toast"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
@@ -60,12 +62,11 @@ export function NavUser({
     setLoggingOut(true)
 
     try {
-      await fetch("/api/auth/logout", { method: "POST" })
+      await cerrarSesion()
+      window.location.replace("/login")
     } catch (error) {
-      console.error("Error en logout:", error)
-    } finally {
-      router.push("/login")
-      router.refresh()
+      notify.error(error instanceof Error ? error.message : "No se pudo cerrar la sesión.")
+      setLoggingOut(false)
     }
   }
 

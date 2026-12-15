@@ -46,6 +46,16 @@ export async function cambiarActivo(
 }
 
 export type FormatoCarga = {
+  configuracion?: {
+    columnas: {
+      campo: string
+      titulo: string
+      requerido: boolean
+      validacion: string
+      valor_exacto?: string | null
+      tipo_libre?: "texto" | "fecha" | "hora" | "numero"
+    }[]
+  }
   id: number
   modelo_id: number
   version: number
@@ -137,11 +147,28 @@ export async function descargarFormato(modeloId: number): Promise<void> {
 
   const link = document.createElement("a")
   link.href = url
-  link.download = `formato_modelo_${modeloId}.xlsx`
+  const nombre = res.headers
+    .get("content-disposition")
+    ?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  link.download = nombre ? decodeURIComponent(nombre) : "Plantilla_Modelo.xlsx"
 
   document.body.appendChild(link)
   link.click()
   link.remove()
 
   URL.revokeObjectURL(url)
+}
+
+export async function editarRequeridosFormato(
+  modeloId: number,
+  version: number,
+  requeridos: Record<string, boolean>
+): Promise<{ configuracion: NonNullable<FormatoCarga["configuracion"]> }> {
+  const res = await fetch(`/api/sistema/modelos-carga/${modeloId}/formato`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version, requeridos }),
+  })
+  if (!res.ok) throw await obtenerError(res, "Error al editar la versión")
+  return res.json()
 }
