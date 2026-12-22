@@ -23,11 +23,7 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { notify } from "@/lib/toast"
-import {
-  coordenadasValidas,
-  fetchGhostAutocomplete,
-  resolverDireccion,
-} from "@/services/ghost/ghost-api"
+import { confirmarDireccionesAutomaticamente } from "@/services/ghost/ghost-api"
 import type { DireccionGeorreferenciada } from "@/services/ghost/types"
 
 import { useActualizarPasajeros } from "../../../hooks/use-pasajeros"
@@ -109,48 +105,23 @@ type Fila = {
 type VistaPrevia = Configuracion & { filas: Fila[] }
 type Direcciones = Partial<Record<CampoDireccion, DireccionGeorreferenciada>>
 
-function normalizarDireccion(texto: string) {
-  return texto.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-CL")
-}
-
-async function confirmarDireccionesPersonalizadas(vista: VistaPrevia) {
+async function confirmarDireccionesImportadas(vista: VistaPrevia) {
+  const puntos = vista.filas
+    .filter((fila) => !fila.error)
+    .flatMap((fila) =>
+      DIRECCIONES.filter((campo) => vista.campos[campo]).map((campo) => ({
+        numero: fila.numero,
+        campo,
+        clave: `${fila.numero}-${campo}`,
+        texto: fila.datos[campo] ?? "",
+      }))
+    )
+  const resultado = await confirmarDireccionesAutomaticamente(puntos)
   const confirmadas: Record<number, Direcciones> = {}
-  const consultas = new Map<string, DireccionGeorreferenciada | null>()
-
-  for (const fila of vista.filas) {
-    if (fila.error) continue
-
-    for (const campo of DIRECCIONES) {
-      const texto = fila.datos[campo]?.trim()
-      if (!vista.campos[campo] || !texto || texto.length < 3) continue
-
-      const clave = normalizarDireccion(texto)
-      if (!consultas.has(clave)) {
-        let direccion: DireccionGeorreferenciada | null = null
-        try {
-          const { searchResults } = await fetchGhostAutocomplete(texto)
-          const coincidencias = searchResults.filter(
-            (resultado) =>
-              resultado.customAddressID != null &&
-              normalizarDireccion(resultado.address) === clave
-          )
-          if (
-            coincidencias.length === 1 &&
-            coordenadasValidas(coincidencias[0].fullAddress?.coordinate)
-          ) {
-            direccion = await resolverDireccion(coincidencias[0])
-          }
-        } catch {
-          // Las direcciones sin resolver quedan disponibles para revisión manual.
-        }
-        consultas.set(clave, direccion)
-      }
-
-      const direccion = consultas.get(clave)
-      if (direccion) (confirmadas[fila.numero] ??= {})[campo] = direccion
-    }
+  for (const { numero, campo, clave } of puntos) {
+    const direccion = resultado[clave]
+    if (direccion) (confirmadas[numero] ??= {})[campo] = direccion
   }
-
   return confirmadas
 }
 
@@ -310,7 +281,7 @@ export default function ImportarPasajerosPage() {
         body,
       })
       const confirmadas = sesionExterna
-        ? await confirmarDireccionesPersonalizadas(previa)
+        ? await confirmarDireccionesImportadas(previa)
         : {}
       setDirecciones(confirmadas)
       setVista(previa)

@@ -516,14 +516,12 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 const sidebarMenuButtonVariants = cva(
   [
     "peer/menu-button group/menu-button relative flex w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm",
-    "transition-[background-color,color,box-shadow,transform] duration-150 outline-none",
+    "outline-none",
     "focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar",
-    "active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+    "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
     "group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0!",
     "[&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/75",
     "[&>span:last-child]:truncate",
-    "data-[active=true]:bg-sidebar-active data-[active=true]:font-semibold data-[active=true]:text-sidebar-active-foreground",
-    "data-[active=true]:shadow-sm data-[active=true]:[&>svg]:text-sidebar-active-foreground",
   ].join(" "),
   {
     variants: {
@@ -716,9 +714,8 @@ function SidebarMenuSubButton({
         ...{ "data-active": isActive ? "true" : "false" },
         "aria-current": isActive ? "page" : undefined,
         className: cn(
-          "flex h-9 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2.5 text-sidebar-foreground/80 transition-colors outline-none",
+          "flex h-9 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2.5 text-sidebar-foreground/80 outline-none",
           "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-          "data-[active=true]:bg-sidebar-active data-[active=true]:font-medium data-[active=true]:text-sidebar-active-foreground",
           "group-data-[collapsible=icon]:hidden [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
           size === "sm" && "h-7 text-xs",
           size === "md" && "text-sm",

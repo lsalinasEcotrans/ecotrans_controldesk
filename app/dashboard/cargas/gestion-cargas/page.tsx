@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+
 import {
   Table,
   WarningCircle,
@@ -52,7 +54,7 @@ export default function GestionCargaPage() {
   const { hasPermiso } = useUser()
   const puedeEjecutar = hasPermiso(RECURSO, "EJECUTAR")
 
-  const { modelos, isLoading, error } = useModelosCarga()
+  const { modelos, isLoading, error } = useModelosCarga(undefined, "cargas")
 
   const router = useRouter()
   const [descargandoId, setDescargandoId] = useState<number | null>(null)
@@ -93,7 +95,7 @@ export default function GestionCargaPage() {
       return
     setDescargandoId(modelo.id)
     try {
-      await descargarFormato(modelo.id)
+      await descargarFormato(modelo.id, "cargas")
     } catch (error) {
       notify.error(
         error instanceof Error
@@ -121,13 +123,20 @@ export default function GestionCargaPage() {
   // ============================================
   return (
     <div className="space-y-6 p-6">
-      {/* ENCABEZADO */}
-      <div>
-        <h1 className="text-2xl font-semibold">Gestión de cargas</h1>
-        <p className="text-sm text-muted-foreground">
-          Realiza la gestión de las cargas de datos.
-        </p>
-      </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Gestión de cargas</h1>
+          <p className="text-sm text-muted-foreground">
+            Realiza la gestión de las cargas de datos.
+          </p>
+        </div>
+        <Link
+          href="/dashboard/cargas/gestion-cargas/historial"
+          className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-muted"
+        >
+          <ClockCounterClockwise className="size-4" /> Historial de cargas
+        </Link>
+      </header>
 
       {/* TABLA */}
       <div className="overflow-x-auto rounded-xl border bg-card text-card-foreground shadow-sm">

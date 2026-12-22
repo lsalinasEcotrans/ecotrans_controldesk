@@ -91,9 +91,9 @@ export const appMenu: AppMenuItem[] = [
     enabled: true,
     items: [
       {
-        key: "cargas.banco-chile",
-        title: "Banco de Chile",
-        url: "/dashboard/cargas/bancochile",
+        key: "cargas.gestion-vales",
+        title: "Gestión de Vales",
+        url: "/dashboard/cargas/gestion-vales",
       },
       {
         key: "cargas.gestion-cargas",
@@ -111,24 +111,39 @@ export const appMenu: AppMenuItem[] = [
     title: "Locución",
     url: "#",
     icon: "Headset",
-    enabled: false,
+    enabled: true,
     items: [
       {
-        key: "locucion.correos",
-        title: "Correos",
-        url: "/dashboard/correos",
+        key: "locucion.libro-novedades",
+        title: "Libro novedades",
+        url: "/dashboard/locucion/libro-novedades",
       },
       {
-        key: "locucion.cuadro-pcm",
-        title: "Cuadro PCM",
-        url: "/dashboard/locucion/cuadropcm",
+        key: "locucion.novedades-pendientes",
+        title: "Novedades pendientes",
+        url: "/dashboard/locucion/novedades-pendientes",
       },
       {
-        key: "locucion.owa-correo",
-        title: "OWA Correo",
-        url: "/owacorreo",
-        external: true,
+        key: "locucion.historial-turnos",
+        title: "Historial turnos",
+        url: "/dashboard/locucion/historial-turnos",
       },
+      {
+        key: "locucion.control-recepcion",
+        title: "Control recepción",
+        url: "/dashboard/locucion/control-recepcion",
+      },
+      // {
+      //   key: "locucion.cuadro-pcm",
+      //   title: "Cuadro PCM",
+      //   url: "/dashboard/locucion/cuadropcm",
+      // },
+      // {
+      //   key: "locucion.owa-correo",
+      //   title: "OWA Correo",
+      //   url: "/owacorreo",
+      //   external: true,
+      // },
     ],
   },
 
@@ -258,6 +273,21 @@ export const appMenu: AppMenuItem[] = [
         key: "configuracion.pax-importantes",
         title: "PAX Importantes",
         url: "/dashboard/configuracion/pax-importantes",
+      },
+      {
+        key: "configuracion.gestion-tarifaria",
+        title: "Gestión Tarifaria",
+        url: "/dashboard/configuracion/gestion-tarifaria",
+      },
+      {
+        key: "configuracion.horarios-turnos",
+        title: "Horarios turnos",
+        url: "/dashboard/configuracion/horarios-turnos",
+      },
+      {
+        key: "configuracion.categorias-novedades",
+        title: "Categorías novedades",
+        url: "/dashboard/configuracion/categorias-novedades",
       },
     ],
   },

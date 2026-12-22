@@ -21,6 +21,7 @@ export type VistaServicios = {
     titulo: string
     requerido: boolean
     tipo_libre?: string
+    validacion?: string
   }[]
   filas: FilaServicio[]
 }
@@ -66,6 +67,9 @@ export type ResumenCargaServicios = {
   estado: string
   servicios: {
     orden: number
+    estado: string
+    reserva_autocab_id?: string | null
+    error_envio?: string | null
     grupo: string | null
     autocab?: Record<string, unknown> | null
     error_autocab?: string | null
@@ -152,4 +156,58 @@ export async function listarCargasPendientes(
         : "No se pudieron consultar las cargas pendientes"
     )
   return data
+}
+
+export async function enviarCargaAutocab(
+  modeloId: string,
+  cargaId: string
+): Promise<{
+  enviados: number
+  fallidos: number
+  pendientes: number
+  requiere_revision: boolean
+}> {
+  const response = await fetch(
+    `/api/cargas/modelos/${modeloId}/servicios/${cargaId}/enviar`,
+    { method: "POST" }
+  )
+  const data = await response.json()
+  if (!response.ok)
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "No se pudo confirmar el envío"
+    )
+  return data
+}
+
+type CargaHistorica = {
+  id: number
+  modelo_id: number
+  modelo: string
+  archivo: string
+  estado: string
+  created_at: string
+  version: number
+}
+
+export async function consultarHistorialCargas(antesDe: number): Promise<{
+  cargas: CargaHistorica[]
+  siguiente: number | null
+}> {
+  const respuesta = await fetch(
+    `/api/cargas/modelos/historial?antes_de=${antesDe}`,
+    {
+      cache: "no-store",
+    }
+  )
+  const datos = await respuesta.json()
+  if (!respuesta.ok) {
+    throw new Error(
+      typeof datos.detail === "string"
+        ? datos.detail
+        : "No se pudo consultar el historial"
+    )
+  }
+  return datos
 }

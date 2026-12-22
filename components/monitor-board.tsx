@@ -77,6 +77,7 @@ export function MonitorBoard({
           "Content-Type": "application/json",
         }
 
+        if (isTv) headers["x-monitor-view"] = "tv"
         if (apiKey) headers["x-api-key"] = apiKey
 
         const res = await fetch(url, {
@@ -87,7 +88,16 @@ export function MonitorBoard({
         })
 
         if (!res.ok) {
-          throw new Error("Error al conectar con Autocab")
+          if (res.status === 401 || res.status === 403) {
+            setError(
+              "Acceso al monitor no autorizado. Revisa la configuración del televisor."
+            )
+          } else {
+            setError(
+              `No se pudieron consultar los servicios pendientes (HTTP ${res.status}).`
+            )
+          }
+          return
         }
 
         const data = await res.json()
@@ -96,7 +106,7 @@ export function MonitorBoard({
         setLastUpdated(new Date())
         setError(null)
       } catch {
-        setError("Error al conectar con Autocab")
+        setError("No se pudo conectar con ControlDesk.")
       } finally {
         setLoading(false)
         setRefreshing(false)
@@ -119,7 +129,7 @@ export function MonitorBoard({
       clearInterval(t)
       document.removeEventListener("visibilitychange", handleVisibility)
     }
-  }, [permiso, apiKey])
+  }, [permiso, apiKey, isTv])
 
   // ─── Detectar alertas (solo actualiza si cambia) ───
   useEffect(() => {

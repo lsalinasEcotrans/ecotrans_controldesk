@@ -102,15 +102,35 @@ export function NavMain({
                       <SidebarMenuButton
                         tooltip={item.title}
                         isActive={hasActiveChild}
+                        data-sidebar-parent=""
+                        aria-label={item.title}
                         className="group"
                       />
                     }
                   >
                     {item.icon}
 
-                    <span>{item.title}</span>
+                    <span className="flex min-w-0 items-center gap-1 group-data-[collapsible=icon]:hidden">
+                      <span
+                        aria-hidden="true"
+                        className={`shrink-0 font-semibold text-sidebar-active-indicator ${hasActiveChild ? "" : "invisible"}`}
+                      >
+                        [
+                      </span>
+                      <span
+                        className={`truncate ${hasActiveChild ? "font-medium" : ""}`}
+                      >
+                        {item.title}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`shrink-0 font-semibold text-sidebar-active-indicator ${hasActiveChild ? "" : "invisible"}`}
+                      >
+                        ]
+                      </span>
+                    </span>
 
-                    <CaretRightIcon className="ml-auto transition-transform duration-200 group-data-panel-open:rotate-90" />
+                    <CaretRightIcon className="ml-auto transition-transform duration-200 group-data-[collapsible=icon]:hidden group-data-panel-open:rotate-90" />
                   </CollapsibleTrigger>
 
                   <CollapsibleContent>

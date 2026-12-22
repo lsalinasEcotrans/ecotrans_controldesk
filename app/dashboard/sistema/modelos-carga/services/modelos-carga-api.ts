@@ -1,16 +1,19 @@
 import type { ModeloCarga, ModeloCargaListResponse } from "../types"
 
-export async function fetchModelos(params?: {
-  q?: string
-  tipo?: string
-  activo?: boolean
-}): Promise<ModeloCargaListResponse> {
+export async function fetchModelos(
+  params?: {
+    q?: string
+    tipo?: string
+    activo?: boolean
+  },
+  ambito: "sistema" | "cargas" = "sistema"
+): Promise<ModeloCargaListResponse> {
   const search = new URLSearchParams()
   if (params?.q) search.set("q", params.q)
   if (params?.tipo) search.set("tipo", params.tipo)
   if (params?.activo !== undefined) search.set("activo", String(params.activo))
 
-  const url = `/api/sistema/modelos-carga${search.toString() ? `?${search}` : ""}`
+  const url = `/api/${ambito}/modelos-carga${search.toString() ? `?${search}` : ""}`
   const res = await fetch(url, { cache: "no-store" })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
@@ -19,8 +22,11 @@ export async function fetchModelos(params?: {
   return res.json()
 }
 
-export async function fetchModelo(id: number): Promise<ModeloCarga> {
-  const res = await fetch(`/api/sistema/modelos-carga/${id}`, {
+export async function fetchModelo(
+  id: number,
+  ambito: "sistema" | "cargas" = "sistema"
+): Promise<ModeloCarga> {
+  const res = await fetch(`/api/${ambito}/modelos-carga/${id}`, {
     cache: "no-store",
   })
   if (!res.ok) {
@@ -132,9 +138,12 @@ export async function publicarFormato(
 }
 
 // Descargar la última versión publicada
-export async function descargarFormato(modeloId: number): Promise<void> {
+export async function descargarFormato(
+  modeloId: number,
+  ambito: "sistema" | "cargas" = "sistema"
+): Promise<void> {
   const res = await fetch(
-    `/api/sistema/modelos-carga/${modeloId}/formato/descargar`,
+    `/api/${ambito}/modelos-carga/${modeloId}/formato/descargar`,
     { cache: "no-store" }
   )
 

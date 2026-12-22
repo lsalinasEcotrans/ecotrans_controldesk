@@ -5,12 +5,11 @@ import { useEffect, useRef, useState } from "react"
 import { MonitorBoard } from "./monitor-board"
 import { MonitorAtrasos } from "./monitor-atrasos"
 
-type Props = { apiKey: string }
 type Vista = "pendientes" | "atrasos"
 
 const SEGUNDOS_ROTACION = 30
 
-export function TvTabs({ apiKey }: Props) {
+export function TvTabs() {
   const [vista, setVista] = useState<Vista>("pendientes")
   const [autoRotar, setAutoRotar] = useState(true)
   const [segundosRestantes, setSegundosRestantes] = useState(SEGUNDOS_ROTACION)
@@ -52,7 +51,7 @@ export function TvTabs({ apiKey }: Props) {
   }, [segundosRestantes, autoRotar])
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden">
+    <div className="relative h-dvh w-full overflow-hidden">
       <div className="absolute top-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/80 px-2 py-1.5 shadow-lg backdrop-blur-md">
         <button
           onClick={() => {
@@ -105,11 +104,19 @@ export function TvTabs({ apiKey }: Props) {
         </button>
       </div>
 
-      <div className={vista === "pendientes" ? "h-full w-full" : "hidden"}>
-        <MonitorBoard apiKey={apiKey} variante="tv" />
+      <div
+        className={
+          vista === "pendientes" ? "h-full w-full overflow-y-auto" : "hidden"
+        }
+      >
+        <MonitorBoard variante="tv" />
       </div>
-      <div className={vista === "atrasos" ? "h-full w-full" : "hidden"}>
-        <MonitorAtrasos apiKey={apiKey} variante="tv" />
+      <div
+        className={
+          vista === "atrasos" ? "h-full w-full overflow-y-auto" : "hidden"
+        }
+      >
+        <MonitorAtrasos variante="tv" />
       </div>
     </div>
   )

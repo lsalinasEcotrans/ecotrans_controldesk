@@ -8,15 +8,20 @@ import { fetchModelos, fetchModelo } from "../services/modelos-carga-api"
 // LISTADO DE MODELOS
 // ============================================
 
-export function useModelosCarga(params?: {
-  q?: string
-  tipo?: string
-  activo?: boolean
-}) {
-  const key = params ? ["modelos-carga", params] : "modelos-carga"
+export function useModelosCarga(
+  params?: {
+    q?: string
+    tipo?: string
+    activo?: boolean
+  },
+  ambito: "sistema" | "cargas" = "sistema"
+) {
+  const recurso =
+    ambito === "sistema" ? "modelos-carga" : "modelos-carga-operativos"
+  const key = params ? [recurso, params] : recurso
 
   const { data, error, isLoading, mutate } = useSWR(key, () =>
-    fetchModelos(params)
+    fetchModelos(params, ambito)
   )
 
   return {
@@ -31,12 +36,17 @@ export function useModelosCarga(params?: {
 // CONSULTA INDIVIDUAL
 // ============================================
 
-export function useModeloCarga(id: number) {
+export function useModeloCarga(
+  id: number,
+  ambito: "sistema" | "cargas" = "sistema"
+) {
   const idValido = Number.isSafeInteger(id) && id > 0
 
   const { data, error, isLoading, mutate } = useSWR(
-    idValido ? ["modelo-carga", id] : null,
-    () => fetchModelo(id)
+    idValido
+      ? [ambito === "sistema" ? "modelo-carga" : "modelo-carga-operativo", id]
+      : null,
+    () => fetchModelo(id, ambito)
   )
 
   return {

@@ -404,7 +404,7 @@ export function PasajeroEditor({
   const pasajeroId = pasajeroSeleccionado ?? Number(params.pasajeroId)
   const pasajeroIdValido = Number.isSafeInteger(pasajeroId) && pasajeroId > 0
   const habilitado = !loading && puedeVer && puedeEjecutar && modeloIdValido
-  const alta = useModeloCarga(!editar && habilitado ? modeloId : NaN)
+  const alta = useModeloCarga(!editar && habilitado ? modeloId : NaN, "cargas")
   const detalle = usePasajero(
     modeloId,
     pasajeroId,

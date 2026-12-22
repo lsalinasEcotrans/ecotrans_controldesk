@@ -336,6 +336,10 @@ export default function ModeloCargaForm({
       : null
   )
 
+  const [capacidadMinima, setCapacidadMinima] = React.useState(
+    String(modelo?.campos?.atributo?.capacidad_minima ?? "")
+  )
+
   // Atributo (combobox)
   const [capability, setCapability] = React.useState<Capability | null>(
     modelo?.campos?.atributo?.capability_id != null
@@ -458,6 +462,7 @@ export default function ModeloCargaForm({
         capability_id: capability.id,
         short_code: capability.shortCode,
         name: capability.name,
+        ...(capacidadMinima ? { capacidad_minima: Number(capacidadMinima) } : {}),
       }
     }
 
@@ -508,6 +513,14 @@ export default function ModeloCargaForm({
   }
 
   const guardar = async (activar: boolean) => {
+    if (
+      capacidadMinima &&
+      (!capability || !Number.isSafeInteger(Number(capacidadMinima)) || Number(capacidadMinima) < 1)
+    ) {
+      notify.error("Selecciona un atributo e ingresa una capacidad mínima entera mayor que cero.")
+      return
+    }
+
     if (!nombre.trim()) {
       notify.error("El nombre es obligatorio")
       return
@@ -721,6 +734,22 @@ export default function ModeloCargaForm({
           <div className="flex flex-col gap-1.5">
             <Label>Atributo</Label>
             <CapabilityCombobox value={capability} onChange={setCapability} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="capacidad-minima">Capacidad mínima</Label>
+            <Input
+              id="capacidad-minima"
+              type="number"
+              min={1}
+              step={1}
+              value={capacidadMinima}
+              onChange={(event) => setCapacidadMinima(event.target.value)}
+              placeholder="Ej. 4"
+              aria-describedby="capacidad-minima-ayuda"
+            />
+            <p id="capacidad-minima-ayuda" className="text-xs text-muted-foreground">
+              Si el grupo supera esta cantidad, se agrega VAN. Para un auto de 4 pasajeros, ingresa 4.
+            </p>
           </div>
         </CardContent>
       </Card>

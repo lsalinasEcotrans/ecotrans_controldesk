@@ -1,13 +1,20 @@
 // app/api/monitor/atrasos/route.ts
 import { NextRequest, NextResponse } from "next/server"
+import { llaveDeSesionMonitor, MONITOR_COOKIE } from "@/lib/monitor-session"
 
 const FASTAPI_URL = process.env.FASTAPI_URL || "http://localhost:8000"
 
 export async function POST(request: NextRequest) {
-  const apiKey = request.headers.get("x-api-key")
   const accessToken = request.cookies.get("access_token")?.value
   const extSecret = request.cookies.get("ext_secret")?.value
   const permiso = request.nextUrl.searchParams.get("permiso")
+
+  const apiKey =
+    request.headers.get("x-api-key") ||
+    (!permiso &&
+    (request.headers.get("x-monitor-view") === "tv" || !accessToken)
+      ? llaveDeSesionMonitor(request.cookies.get(MONITOR_COOKIE)?.value)
+      : null)
 
   if (!apiKey && !accessToken && !permiso) {
     return NextResponse.json({ detail: "No autenticado" }, { status: 401 })

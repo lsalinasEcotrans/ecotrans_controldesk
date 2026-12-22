@@ -93,3 +93,50 @@ export async function resolverDireccion(
     longitud: coordinate.longitude,
   }
 }
+
+export async function confirmarDireccionesAutomaticamente(
+  puntos: Iterable<{ clave: string; texto: string }>
+): Promise<Record<string, DireccionGeorreferenciada>> {
+  const confirmadas: Record<string, DireccionGeorreferenciada> = {}
+  const consultas = new Map<string, DireccionGeorreferenciada | null>()
+  const normalizar = (texto: string) =>
+    texto.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-CL")
+
+  for (const { clave, texto } of puntos) {
+    const buscada = normalizar(texto)
+    if (buscada.length < 3) continue
+
+    if (!consultas.has(buscada)) {
+      let confirmada = null
+      try {
+        const { searchResults } = await fetchGhostAutocomplete(texto.trim())
+        const exactas = searchResults.filter(
+          (direccion) =>
+            direccion.customAddressID != null &&
+            normalizar(direccion.address) === buscada
+        )
+        if (
+          exactas.length === 1 &&
+          coordenadasValidas(exactas[0].fullAddress?.coordinate)
+        ) {
+          confirmada = await resolverDireccion(exactas[0])
+        } else if (searchResults.length === 1) {
+          const [sugerencia] = searchResults
+          if (sugerencia.customAddressID == null && sugerencia.placeID) {
+            confirmada = await resolverDireccion({
+              ...sugerencia,
+              fullAddress: null,
+            })
+          }
+        }
+      } catch {
+        // La dirección queda disponible para revisión manual.
+      }
+      consultas.set(buscada, confirmada)
+    }
+
+    const confirmada = consultas.get(buscada)
+    if (confirmada) confirmadas[clave] = confirmada
+  }
+  return confirmadas
+}

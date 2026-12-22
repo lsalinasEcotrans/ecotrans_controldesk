@@ -92,6 +92,7 @@ export function MonitorAtrasos({
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
         }
+        if (isTv) headers["x-monitor-view"] = "tv"
         if (apiKey) headers["x-api-key"] = apiKey
 
         const res = await fetch(url, {
@@ -130,7 +131,7 @@ export function MonitorAtrasos({
       clearInterval(t)
       document.removeEventListener("visibilitychange", handleVisibility)
     }
-  }, [permiso, apiKey])
+  }, [permiso, apiKey, isTv])
 
   const calcularEstado = (item: Atraso) => {
     switch (item.estado) {
