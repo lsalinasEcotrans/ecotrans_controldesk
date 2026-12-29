@@ -213,7 +213,10 @@ export default function Page() {
                           </Badge>
                         </td>
                         <td className="p-3">
-                          <p>{t.iniciado_por_nombre}</p>
+                          <p>Encargado · {t.encargado_nombre}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Apertura · {t.iniciado_por_nombre}
+                          </p>
                           {t.finalizado_por_nombre && (
                             <p className="text-xs text-muted-foreground">
                               Cierre · {t.finalizado_por_nombre}

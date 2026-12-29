@@ -24,6 +24,8 @@ export type Turno = HorarioTurno & {
   id: number
   estado: "EN_CURSO" | "PENDIENTE_CIERRE" | "FINALIZADO"
   inicio_real: string
+  encargado_id: number
+  encargado_nombre: string
   iniciado_por: number
   iniciado_por_nombre: string
   termino_real: string | null
@@ -42,6 +44,7 @@ export type TurnoActual = {
     fecha_operacional: string
     termino_programado: string
   }[]
+  puede_cerrar: boolean
   puede_administrar: boolean
   puede_regularizar: boolean
   recepcion: ResumenRecepcion | null

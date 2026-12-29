@@ -40,12 +40,16 @@ export default function NovedadCard({
   compacto = false,
   sinEnlace = false,
   ahora,
+  mostrarDetalle = false,
+  destacarPrioridad = false,
 }: {
   novedad: Novedad
   onSeguimiento?: () => void
   compacto?: boolean
   sinEnlace?: boolean
   ahora?: string
+  mostrarDetalle?: boolean
+  destacarPrioridad?: boolean
 }) {
   const minutos = ahora
     ? Math.max(
@@ -70,7 +74,9 @@ export default function NovedadCard({
           ? "text-amber-600 dark:text-amber-400 border-amber-500/30"
           : ""
   return (
-    <article className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+    <article
+      className={`min-w-0 space-y-3 rounded-xl border bg-card p-4 ${destacarPrioridad && n.prioridad === "CRITICA" ? "border-l-4 border-l-red-500" : destacarPrioridad && n.prioridad === "ALTA" ? "border-l-4 border-l-amber-500" : ""}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -146,7 +152,7 @@ export default function NovedadCard({
           ))}
         </div>
       )}
-      {(n.seguimientos.length > 0 || onSeguimiento) && (
+      {(n.seguimientos.length > 0 || onSeguimiento || mostrarDetalle) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
           <details
             className="min-w-0 flex-1 text-sm"
@@ -179,9 +185,26 @@ export default function NovedadCard({
               </ol>
             )}
           </details>
+          {mostrarDetalle && !sinEnlace && (
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={
+                <Link href={`/dashboard/locucion/libro-novedades/${n.id}`} />
+              }
+            >
+              Ver detalle
+            </Button>
+          )}
           {onSeguimiento && (
-            <Button size="sm" variant="outline" onClick={onSeguimiento}>
-              <ChatCircle /> Agregar seguimiento
+            <Button
+              size="sm"
+              variant={destacarPrioridad ? "default" : "outline"}
+              onClick={onSeguimiento}
+            >
+              <ChatCircle />{" "}
+              {mostrarDetalle ? "Comentar o actualizar" : "Agregar seguimiento"}
             </Button>
           )}
         </div>

@@ -105,6 +105,9 @@ export default function Page() {
             <p className="text-xs text-muted-foreground">
               {turno.iniciado_por_nombre}
             </p>
+            <p className="text-xs text-muted-foreground">
+              Encargado · {turno.encargado_nombre}
+            </p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">Cierre real</p>

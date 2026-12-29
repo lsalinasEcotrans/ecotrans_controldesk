@@ -1,5 +1,13 @@
 "use client"
 import Link from "next/link"
+import {
+  CheckCircle,
+  WarningCircle,
+  Users,
+  BookOpen,
+  Note,
+  ArrowRight,
+} from "@phosphor-icons/react"
 import { Badge } from "@/components/ui/badge"
 import { ESTADOS, PRIORIDADES } from "../novedades-types"
 import type { ResumenCierre } from "../entrega-types"
@@ -12,29 +20,89 @@ export default function ResumenEntrega({
   mostrarEnlaces?: boolean
 }) {
   const indicadores = [
-    { label: "Participantes", valor: resumen.participantes.length },
-    { label: "Novedades", valor: resumen.novedades },
-    { label: "Informativas", valor: resumen.informativas },
-    { label: "Resueltas", valor: resumen.resueltas },
-    { label: "Pendientes originadas", valor: resumen.pendientes_originadas },
+    {
+      label: "Novedades del turno",
+      valor: resumen.novedades,
+      icono: Note,
+      tono: "text-foreground",
+    },
+    {
+      label: "Resueltas",
+      valor: resumen.resueltas,
+      icono: CheckCircle,
+      tono: "text-emerald-600 dark:text-emerald-400",
+    },
+    {
+      label: "Pendientes de este turno",
+      valor: resumen.pendientes_originadas,
+      icono: WarningCircle,
+      tono: "text-amber-600 dark:text-amber-400",
+    },
+    {
+      label: "Informativas",
+      valor: resumen.informativas,
+      icono: BookOpen,
+      tono: "text-foreground",
+    },
+    {
+      label: "Participantes",
+      valor: resumen.participantes.length,
+      icono: Users,
+      tono: "text-foreground",
+    },
+    {
+      label: "Pendientes a entregar",
+      valor: resumen.pendientes_traspaso.length,
+      icono: ArrowRight,
+      tono: "text-amber-600 dark:text-amber-400",
+    },
   ]
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {indicadores.map((i) => (
-          <div className="rounded-lg border bg-muted/20 p-3" key={i.label}>
-            <p className="text-xs text-muted-foreground">{i.label}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{i.valor}</p>
+        {indicadores.map(({ label, valor, icono: Icono, tono }) => (
+          <div className="rounded-xl border bg-card p-3" key={label}>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <Icono className={`size-4 shrink-0 ${tono}`} />
+            </div>
+            <p className={`mt-2 text-xl font-semibold tabular-nums ${tono}`}>
+              {valor}
+            </p>
           </div>
         ))}
       </div>
       <section className="space-y-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Recepción de novedades</h3>
+          <h3 className="flex items-center gap-2 font-medium">
+            <BookOpen className="text-muted-foreground" /> Lecturas del equipo
+          </h3>
           <Badge variant="outline">
             {resumen.recepcion_completada} de {resumen.participantes.length}{" "}
             operadores
           </Badge>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Operadores con lecturas completadas"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={
+            resumen.participantes.length
+              ? Math.round(
+                  (100 * resumen.recepcion_completada) /
+                    resumen.participantes.length
+                )
+              : 100
+          }
+          className="h-2 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full rounded-full bg-emerald-500"
+            style={{
+              width: `${resumen.participantes.length ? (100 * resumen.recepcion_completada) / resumen.participantes.length : 100}%`,
+            }}
+          />
         </div>
         {resumen.participantes
           .filter((p) => !p.recepcion.completada)
@@ -59,11 +127,14 @@ export default function ResumenEntrega({
       </section>
       <section className="space-y-3 rounded-lg border p-3">
         <div className="flex items-center justify-between">
-          <h3 className="font-medium">Pendientes para el siguiente turno</h3>
+          <h3 className="flex items-center gap-2 font-medium">
+            <ArrowRight className="text-amber-600" /> Pendientes para el
+            siguiente turno
+          </h3>
           <Badge variant="outline">{resumen.pendientes_traspaso.length}</Badge>
         </div>
         {resumen.pendientes_traspaso.length ? (
-          <ul className="max-h-56 divide-y overflow-y-auto">
+          <ul className="divide-y">
             {resumen.pendientes_traspaso.map((n) => (
               <li
                 key={n.id}
@@ -95,7 +166,11 @@ export default function ResumenEntrega({
                 {n.estado && (
                   <Badge
                     variant="outline"
-                    className="text-amber-600 dark:text-amber-400"
+                    className={
+                      n.estado === "EN_GESTION"
+                        ? "text-blue-600 dark:text-blue-400"
+                        : "text-amber-600 dark:text-amber-400"
+                    }
                   >
                     {ESTADOS[n.estado]}
                   </Badge>
@@ -104,8 +179,8 @@ export default function ResumenEntrega({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            No hay novedades pendientes de seguimiento.
+          <p className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+            <CheckCircle /> No hay novedades pendientes de seguimiento.
           </p>
         )}
       </section>

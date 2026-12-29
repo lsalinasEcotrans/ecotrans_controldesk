@@ -89,8 +89,6 @@ export default function Page() {
                     </TableCell>
                   </>
                 )
-                if (!puedeEjecutar)
-                  return <TableRow key={cliente.id}>{celdas}</TableRow>
 
                 return (
                   <ContextMenu key={cliente.id}>
@@ -116,16 +114,28 @@ export default function Page() {
                       </div>
                       <ContextMenuSeparator />
                       <ContextMenuItem
-                        disabled={!cliente.activo}
                         nativeButton={false}
                         render={
                           <Link
-                            href={`/dashboard/cargas/gestion-vales/${cliente.id}/cargar`}
+                            href={`/dashboard/cargas/gestion-vales/${cliente.id}/pendientes`}
                           />
                         }
                       >
-                        <UploadSimple aria-hidden="true" /> Cargar vales
+                        Historial de cargas
                       </ContextMenuItem>
+                      {puedeEjecutar && (
+                        <ContextMenuItem
+                          disabled={!cliente.activo}
+                          nativeButton={false}
+                          render={
+                            <Link
+                              href={`/dashboard/cargas/gestion-vales/${cliente.id}/cargar`}
+                            />
+                          }
+                        >
+                          <UploadSimple aria-hidden="true" /> Cargar vales
+                        </ContextMenuItem>
+                      )}
                     </ContextMenuContent>
                   </ContextMenu>
                 )

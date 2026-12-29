@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { ArrowLeft, FileXls, MapPin, PencilSimple } from "@phosphor-icons/react"
 import { AddressAutocomplete } from "@/components/ghost/address-autocomplete"
@@ -24,12 +24,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { notify } from "@/lib/toast"
 import { useUser } from "@/components/user-provider"
 import { confirmarDireccionesAutomaticamente } from "@/services/ghost/ghost-api"
 import type { DireccionGeorreferenciada } from "@/services/ghost/types"
 import { useGestionVales } from "../../hooks/use-gestion-vales"
 import {
   analizarVales,
+  guardarVales,
   type ValePreparado,
 } from "../../services/gestion-vales-api"
 
@@ -47,6 +49,7 @@ function importe(valor: string) {
 }
 
 export default function CargarValesPage() {
+  const router = useRouter()
   const { clienteId } = useParams<{ clienteId: string }>()
   const { user, hasPermiso } = useUser()
   const puedeEjecutar = hasPermiso("cargas.gestion-vales", "EJECUTAR")
@@ -67,6 +70,49 @@ export default function CargarValesPage() {
   const [error, setError] = useState("")
   const enCurso = useRef(false)
 
+  const [guardando, setGuardando] = useState(false)
+  const [cargaId, setCargaId] = useState<number | null>(null)
+  const solicitud = useRef<string | null>(null)
+  const pendientes = filas.filter(
+    (vale) =>
+      vale.total === null ||
+      Object.keys(vale.errores).length > 0 ||
+      vale.puntos.some((_, indice) => !direcciones[`${vale.fila}-${indice}`])
+  ).length
+  const puedeGuardar =
+    puedeEjecutar &&
+    sesionExterna &&
+    cliente?.activo &&
+    !pendientes &&
+    !guardando &&
+    !cargaId
+
+  async function guardar() {
+    if (!puedeGuardar || !archivo || enCurso.current) return
+    enCurso.current = true
+    setGuardando(true)
+    try {
+      solicitud.current ??= crypto.randomUUID()
+      const resultado = await guardarVales(
+        clienteId,
+        archivo.name,
+        solicitud.current,
+        filas,
+        direcciones
+      )
+      setCargaId(resultado.id)
+      router.push(`${ruta}/${clienteId}/cargas/${resultado.id}`)
+      notify.success("Carga de vales guardada")
+    } catch (fallo) {
+      notify.error(
+        fallo instanceof Error ? fallo.message : "No se pudo guardar la carga"
+      )
+    } finally {
+      enCurso.current = false
+      setGuardando(false)
+    }
+  }
+
   const etapa = ocupado ? 1 : filas.length > 0 && !volverImportacion ? 2 : 0
 
   function seleccionarArchivo(nuevo: File | null) {
@@ -75,6 +121,8 @@ export default function CargarValesPage() {
       setError("Selecciona un archivo Excel en formato .xlsx.")
       return
     }
+    solicitud.current = null
+    setCargaId(null)
     setArchivo(nuevo)
     setFilas([])
     setDirecciones({})
@@ -106,7 +154,7 @@ export default function CargarValesPage() {
             texto,
           }))
         )
-        setDirecciones(await confirmarDireccionesAutomaticamente(puntos))
+        setDirecciones(await confirmarDireccionesAutomaticamente(puntos, true))
       }
       setFilas(resultado.filas)
     } catch (fallo) {
@@ -314,16 +362,35 @@ export default function CargarValesPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{filas.length} vales</Badge>
+              {puedeEjecutar && !cargaId && (
+                <Button size="sm" disabled={!puedeGuardar} onClick={guardar}>
+                  {guardando && <Spinner />}
+                  {guardando ? "Guardando…" : "Guardar carga"}
+                </Button>
+              )}
               {puedeEjecutar && (
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={guardando}
                   onClick={() => setVolverImportacion(true)}
                 >
                   <ArrowLeft aria-hidden="true" /> Volver a importar
                 </Button>
               )}
             </div>
+            {cargaId ? (
+              <p role="status" className="w-full text-sm text-emerald-600">
+                Carga #{cargaId} guardada. Pendiente de envío a Autocab.
+              </p>
+            ) : (
+              pendientes > 0 && (
+                <p className="w-full text-sm text-muted-foreground">
+                  Revisa los datos, tarifas y direcciones de {pendientes}{" "}
+                  {pendientes === 1 ? "vale" : "vales"} antes de guardar.
+                </p>
+              )
+            )}
             {!sesionExterna && (
               <p className="w-full text-sm text-muted-foreground">
                 Inicia sesión en Autocab para confirmar direcciones.
@@ -506,10 +573,13 @@ export default function CargarValesPage() {
                 </p>
                 {editable ? (
                   <AddressAutocomplete
+                    incluirZona
                     label={punto.etiqueta}
                     initialText={punto.texto}
                     value={confirmada ?? null}
-                    disabled={!puedeEjecutar || !sesionExterna}
+                    disabled={
+                      !puedeEjecutar || !sesionExterna || guardando || !!cargaId
+                    }
                     onChange={(direccion) => {
                       setDirecciones((actual) => ({
                         ...actual,
@@ -532,7 +602,12 @@ export default function CargarValesPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      disabled={!puedeEjecutar || !sesionExterna}
+                      disabled={
+                        !puedeEjecutar ||
+                        !sesionExterna ||
+                        guardando ||
+                        !!cargaId
+                      }
                       aria-label={`Editar ${punto.etiqueta.toLowerCase()}`}
                       onClick={() => setEditandoPunto(clave)}
                     >

@@ -69,9 +69,11 @@ export function coordenadasValidas(
 }
 
 export async function resolverDireccion(
-  suggestion: GhostSearchResult
+  suggestion: GhostSearchResult,
+  incluirZona = false
 ): Promise<DireccionGeorreferenciada> {
   let coordinate = suggestion.fullAddress?.coordinate
+  let zona = suggestion.fullAddress?.zone?.id ?? suggestion.fullAddress?.zoneId
 
   // Consultar Details únicamente si es necesario.
 
@@ -79,6 +81,7 @@ export async function resolverDireccion(
     const details = await fetchGhostDetails(suggestion.placeID)
 
     coordinate = details.coordinate
+    zona = details.zone?.id ?? details.zoneId ?? zona
   }
 
   if (!coordenadasValidas(coordinate)) {
@@ -89,13 +92,15 @@ export async function resolverDireccion(
     direccion: suggestion.address,
     place_id: suggestion.placeID ?? null,
     custom_address_id: suggestion.customAddressID ?? null,
+    ...(incluirZona && { zone_id: zona ?? null }),
     latitud: coordinate.latitude,
     longitud: coordinate.longitude,
   }
 }
 
 export async function confirmarDireccionesAutomaticamente(
-  puntos: Iterable<{ clave: string; texto: string }>
+  puntos: Iterable<{ clave: string; texto: string }>,
+  incluirZona = false
 ): Promise<Record<string, DireccionGeorreferenciada>> {
   const confirmadas: Record<string, DireccionGeorreferenciada> = {}
   const consultas = new Map<string, DireccionGeorreferenciada | null>()
@@ -119,14 +124,17 @@ export async function confirmarDireccionesAutomaticamente(
           exactas.length === 1 &&
           coordenadasValidas(exactas[0].fullAddress?.coordinate)
         ) {
-          confirmada = await resolverDireccion(exactas[0])
+          confirmada = await resolverDireccion(exactas[0], incluirZona)
         } else if (searchResults.length === 1) {
           const [sugerencia] = searchResults
           if (sugerencia.customAddressID == null && sugerencia.placeID) {
-            confirmada = await resolverDireccion({
-              ...sugerencia,
-              fullAddress: null,
-            })
+            confirmada = await resolverDireccion(
+              {
+                ...sugerencia,
+                fullAddress: null,
+              },
+              incluirZona
+            )
           }
         }
       } catch {

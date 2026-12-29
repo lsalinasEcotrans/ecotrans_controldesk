@@ -175,16 +175,16 @@ export const appMenu: AppMenuItem[] = [
     icon: "FileChartPie",
     enabled: true,
     items: [
-      {
-        key: "reportes.cuadro-pcm",
-        title: "Cuadro PCM",
-        url: "/dashboard/reportes/cuadropcm",
-      },
-      {
-        key: "reportes.indicadores",
-        title: "Indicadores Desempeño",
-        url: "/dashboard/reportes/indicadores",
-      },
+      // {
+      //   key: "reportes.cuadro-pcm",
+      //   title: "Cuadro PCM",
+      //   url: "/dashboard/reportes/cuadropcm",
+      // },
+      // {
+      //   key: "reportes.indicadores",
+      //   title: "Indicadores Desempeño",
+      //   url: "/dashboard/reportes/indicadores",
+      // },
       {
         key: "reportes.correos",
         title: "Reporte Correos",

@@ -33,6 +33,7 @@ type Props = {
   placeholder?: string
   value: DireccionGeorreferenciada | null
   onChange: (value: DireccionGeorreferenciada | null) => void
+  incluirZona?: boolean
   required?: boolean
   disabled?: boolean
 }
@@ -43,6 +44,7 @@ export function AddressAutocomplete({
   placeholder = "Buscar dirección...",
   value,
   onChange,
+  incluirZona = false,
   required = false,
   disabled = false,
 }: Props) {
@@ -154,7 +156,7 @@ export function AddressAutocomplete({
     setText(suggestion.address)
 
     try {
-      const direccion = await resolverDireccion(suggestion)
+      const direccion = await resolverDireccion(suggestion, incluirZona)
 
       if (requestId !== requestRef.current) {
         return
